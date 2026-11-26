@@ -1,3 +1,5 @@
+import { ProjectCatalog } from '/project-catalog.js';
+
 let api;
 export let commands;
 
@@ -9,6 +11,14 @@ export const ready = (async () => {
   const project = new URL(location.href).searchParams.get('project');
   if (!project || !/^[a-zA-Z0-9_-]{1,80}$/.test(project)) {
     throw new Error('Select a project from the Playground first, then choose Open editor.');
+  }
+  const catalog = new ProjectCatalog();
+  await catalog.open();
+  try {
+    const currentProject = await catalog.remember(project);
+    document.querySelector('#current-project').textContent = currentProject.name;
+  } finally {
+    catalog.db.close();
   }
   api = await import('./vendor/out/vs/workbench/workbench.web.main.internal.js');
   const folderUri = api.URI.from({
