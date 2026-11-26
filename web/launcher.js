@@ -13,9 +13,10 @@ let requestedExample = incoming.searchParams.get('example');
 if (applicationPath) {
   requestedExample = 'http';
   if (applicationId.startsWith('django-')) requestedExample = 'django';
+  else if (applicationId.startsWith('wagtail-')) requestedExample = 'wagtail';
   else if (applicationId.startsWith('wsgi-')) requestedExample = 'wsgi';
 }
-const example = ['django', 'wsgi'].includes(requestedExample) ? requestedExample : 'http';
+const example = ['wagtail', 'django', 'wsgi'].includes(requestedExample) ? requestedExample : 'http';
 let path = applicationPath ? (applicationPath[1] || '/') + incoming.search : incoming.searchParams.get('path') || '/';
 if (!path.startsWith('/') || path.startsWith('//')) path = '/';
 const runtimeId = `${example === 'http' ? '' : `${example}-`}${crypto.randomUUID()}`;
@@ -95,14 +96,16 @@ try {
   const probes = await runtime.request('http-init');
   let applicationInfo = {};
   if (example !== 'http') {
-    status.textContent = example === 'django' ? 'Installing Django and preparing SQLite…' : 'Loading the WSGI example…';
+    status.textContent = example === 'wagtail' ? 'Installing Wagtail and preparing the demosite…'
+      : example === 'django' ? 'Installing Django and preparing SQLite…' : 'Loading the WSGI example…';
     applicationInfo = await runtime.request('application-init', {
       manifestURL: `/examples/${example}/manifest.json`, prefix, origin: location.origin,
-    }, 180000);
+    }, 300000);
   }
-  document.querySelector('h1').textContent = example === 'django'
-    ? 'Django in your browser' : example === 'wsgi' ? 'Python through WSGI' : 'Browser requests, Python responses';
-  document.title = `Wagtail Playground · ${example === 'django' ? 'Phase 4' : example === 'wsgi' ? 'Phase 3' : 'Phase 2'}`;
+  const titles = { wagtail: 'Wagtail in your browser', django: 'Django in your browser', wsgi: 'Python through WSGI', http: 'Browser requests, Python responses' };
+  document.querySelector('h1').textContent = titles[example];
+  const phases = { wagtail: 5, django: 4, wsgi: 3, http: 2 };
+  document.title = `Wagtail Playground · Phase ${phases[example]}`;
   diagnostics.textContent = JSON.stringify({ ...info, sockets: probes, ...applicationInfo }, null, 2);
   status.textContent = 'Python ready. Activating request interception…';
   const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
@@ -139,7 +142,7 @@ try {
   frame.src = prefix + path;
   frame.hidden = false;
   refresh.disabled = false;
-  status.textContent = `Ready · Pyodide ${info.pyodide} · Python ${info.python.split(' ')[0]}${applicationInfo.django ? ` · Django ${applicationInfo.django}` : ''}`;
+  status.textContent = `Ready · Pyodide ${info.pyodide} · Python ${info.python.split(' ')[0]}${applicationInfo.django ? ` · Django ${applicationInfo.django}` : ''}${applicationInfo.wagtail ? ` · Wagtail ${applicationInfo.wagtail}` : ''}`;
 } catch (error) {
   runtime.close();
   status.textContent = `Could not start playground: ${error.message}`;

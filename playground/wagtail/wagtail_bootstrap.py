@@ -1,0 +1,43 @@
+import os
+import sys
+from importlib.metadata import version
+from urllib.parse import urlsplit
+
+
+def initialize(config):
+    origin = urlsplit(config["origin"])
+    os.environ["PLAYGROUND_PREFIX"] = config["prefix"]
+    os.environ["PLAYGROUND_HOST"] = origin.hostname
+    os.environ["PLAYGROUND_ORIGIN"] = config["origin"]
+    os.environ["DJANGO_SETTINGS_MODULE"] = "wagtail_settings"
+    if sys.platform == "emscripten":
+        # All interpreter operations and WSGI requests are serialized.
+        os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+
+    import django
+    import wagtail
+    from django.core.wsgi import get_wsgi_application
+    from django.core.management import call_command
+
+    application = get_wsgi_application()
+    call_command("migrate", interactive=False, verbosity=0)
+    from django.contrib.auth import get_user_model
+    from wagtail.models import Site
+
+    User = get_user_model()
+    if not User.objects.filter(username="admin").exists():
+        User.objects.create_superuser("admin", "admin@example.test", "changeme")
+    Site.objects.filter(is_default_site=True).update(
+        hostname=origin.hostname,
+        port=origin.port or (443 if origin.scheme == "https" else 80),
+        site_name="Wagtail Playground",
+    )
+    return application, {
+        "framework": "Wagtail", "wagtail": wagtail.__version__, "django": django.get_version(),
+        "database": "SQLite; demosite migrations applied in the browser",
+        "persistence": "Session-only MEMFS; restart discards database changes and uploads",
+        "credentials": "admin / changeme",
+        "image_and_validation_packages": {
+            name: version(name) for name in ("Pillow", "pillow-heif", "pydantic", "pydantic-core")
+        },
+    }

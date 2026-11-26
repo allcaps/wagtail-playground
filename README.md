@@ -1,18 +1,19 @@
 # Wagtail Playground
 
-An exploratory browser-only Python runtime with examples for Phases 1–4 of
+An exploratory browser-only Python runtime with examples for Phases 1–5 of
 [the plan](plan.md): a Python worker, browser HTTP navigation, WSGI and vanilla
-Django. The Wagtail project in `demosite/` remains separate and is not loaded yet.
+Django, then the existing Wagtail project in `demosite/`.
 
 ## Run locally
 
 From this directory, with Python 3.9 or later:
 
 ```sh
+python3 scripts/package_demosite.py
 python3 serve.py
 ```
 
-Open <http://localhost:8000/?example=django> for Django, or select an earlier
+Open <http://localhost:8000/?example=wagtail> for Wagtail, or select an earlier
 example from the launcher. Phase 1 is at <http://localhost:8000/phase-1/>,
 Phase 2 at <http://localhost:8000/> and plain WSGI at
 <http://localhost:8000/?example=wsgi>. Use `--port 8001` if needed.
@@ -20,7 +21,9 @@ The server serves static files and an application-navigation fallback. It does
 not execute application Python: that happens in the browser's worker.
 
 The first load downloads pinned Pyodide 0.29.3 from jsDelivr. Internet access is
-required; loading may take a while. There are no local package installs or build steps.
+required; loading may take a while. Earlier examples need no packaging. Wagtail
+uses a source archive built by the command above with Python's standard library.
+No local package installation is required to serve any example.
 Django's manifest installs Django 6.1.3, asgiref 3.13.0 and sqlparse 0.6.1 in the
 browser using micropip. It also loads Pyodide's SQLite, hashlib and timezone data.
 The browser must reach PyPI and files.pythonhosted.org as well as jsDelivr.
@@ -56,8 +59,35 @@ Django configuration and bootstrapping stay inside the example project.
 SQLite and sessions live in worker memory. Application refresh retains them;
 reloading or closing the launcher discards them. **Restart demo** returns the
 selected example to its initial page in a fresh runtime. Every launch starts
-from the packaged baseline. Database changes and future uploads are intentionally
+from the packaged baseline. Database changes and uploads are intentionally
 session-only; cross-launch persistence is outside the planned scope.
+
+## Wagtail example
+
+The packaging command reads the existing `demosite/` source and the browser
+configuration in `playground/wagtail/`, producing the ignored static asset
+`web/examples/wagtail/application.zip`. Rebuild it after editing the demosite or
+browser configuration. It excludes local settings, databases, uploads and bytecode.
+The standard Wagtail scaffold is used directly; its files are not duplicated or
+modified for the browser.
+
+Wagtail's manifest pins Wagtail 8.1, Django 6.1.3 and its Python dependencies.
+Pyodide supplies compatible compiled builds of Pillow 11.3.0, pillow-heif 1.1.1,
+Pydantic 2.12.5 and pydantic-core 2.41.5. These differ from the local environment's
+versions and satisfy Wagtail's declared requirements. All package installation,
+migrations and administrator creation happen in the worker.
+
+Open the **Admin Interface** link on the welcome page and sign in with
+**admin / changeme**. Edit and publish the Home page, upload images and documents,
+and inspect image renditions. The scaffold's HomePage has no content fields;
+publishing a new title changes the frontend document title. All changes and
+uploads remain in worker memory until the launcher reloads or **Restart demo**
+is used. Restart restores Home and empty image/document libraries.
+
+The browser settings use Wagtail's existing views and Django's static/media
+serving views with the runtime URL prefix. Remote avatars and Wagtail update
+checks are disabled; email uses Django's in-memory backend. No framework internals
+are patched, and Wagtail-specific code stays outside the shared runtime.
 
 ## Checks
 
@@ -72,10 +102,15 @@ To include the Django integration tests, use the existing environment:
 
 ```sh
 .venv/bin/python -m unittest discover -s tests -p 'test_*.py'
+.venv/bin/python tests/wagtail_example_checks.py
 ```
 
 Without Django installed, those three tests are skipped; the other Python tests
 need only the standard library.
+The three Wagtail integration tests run in a separate interpreter because Django
+cannot switch projects after initialization. They use the installed Wagtail/Pillow
+versions and temporary databases/media, so the browser suite remains the check for
+Pyodide's native packages.
 
 Node 22 or later is recommended. Open <http://localhost:8000/checks.html> for
 automated checks using the real browser, service worker and Python interpreter.
@@ -88,6 +123,11 @@ exercise binary bodies, cookies across redirects, repeated cookies, templates,
 SQLite writes, valid and rejected CSRF submissions, login, authenticated admin,
 admin model creation, static files, logout and database reset. These checks may
 take longer because they initialize fresh Django runtimes.
+
+Open <http://localhost:8000/wagtail-checks.html> for Wagtail checks: frontend,
+login, admin assets, page publishing, PNG upload, stored thumbnail generation,
+image resizing, iframe refresh, document upload/download, and restart cleanup of
+edits, sessions and media. Package the demosite before running this page.
 
 Also perform these navigation checks in a fresh Chromium profile or incognito
 window with no existing service-worker registration:
@@ -105,7 +145,8 @@ window with no existing service-worker registration:
 ## Static hosting
 
 Serve **the contents of `web/` at the origin root** over HTTPS. No Python
-application server is needed. Preserve MIME types for JavaScript and WebAssembly.
+application server is needed. Build the Wagtail archive before uploading `web/`.
+Preserve MIME types for JavaScript and WebAssembly.
 Configure an internal rewrite from `/app/*` to `/index.html` with status 200,
 preserving the browser URL. `web/_redirects` supplies this rule for Netlify-style
 hosts. On other hosts configure the equivalent rule explicitly. Existing launcher
@@ -127,7 +168,7 @@ are unverified. No hosted deployment is included.
 
 ## Current limits
 
-- The original Phase 2 example still supports only GET and HEAD. WSGI and Django
+- The original Phase 2 example still supports only GET and HEAD. WSGI, Django and Wagtail
   receive methods, headers, query strings and binary bodies through a buffered
   bridge. Streaming responses and large uploads are not optimized or validated.
 - Cookies are held in a per-runtime jar, with expiry, path, deletion and Secure
@@ -135,10 +176,11 @@ are unverified. No hosted deployment is included.
   HttpOnly cookies stay in the launcher jar. This is not a native browser cookie
   implementation: parent-domain cookies and cross-site SameSite behavior are
   unsupported, and application JavaScript cookie writes do not update the jar.
-- SQLite exists only in worker memory. There is no persistence or media storage
-  yet. Durable application storage is outside scope; media uploads in Phase 5
-  will use the same disposable filesystem. Closing/reloading the owner disposes of its state; stale runtime
+- SQLite and uploaded media exist only in worker memory. Durable application
+  storage is outside scope. Closing/reloading the owner disposes of its state; stale runtime
   requests return 503. Browser history may restore previously rendered documents.
+- Wagtail's browser checks cover a small PNG and text document. Other formats,
+  bulk uploads, every admin feature and large files remain unverified.
 - The same-origin iframe is a navigation boundary, not a security sandbox for
   untrusted applications. Use this proof of concept with trusted example code.
 - The cloned WordPress reference and generated artifacts are excluded by

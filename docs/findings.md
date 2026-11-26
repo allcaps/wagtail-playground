@@ -186,7 +186,61 @@ See [Pyodide's filesystem documentation](https://pyodide.org/en/0.29.3/usage/fil
   hard-reloaded the launcher: it started successfully, the note was discarded
   and the protected page required login again. Browser testing exposed and fixed
   the active-worker control issue on hard reload; both suites passed again.
-- Wagtail, HTTPS hosting and other browsers remain unverified.
+- HTTPS hosting and other browsers remain unverified.
+
+## Phase 5: Wagtail
+
+The existing demosite runs on Wagtail 8.1 and Django 6.1.3 through the same WSGI
+bridge. Its project files are packaged from their original locations. A small
+browser settings/URLs/bootstrap overlay lives in `playground/wagtail/`; no Django
+or Wagtail internals are changed. Migrations and superuser creation run at launch.
+
+`scripts/package_demosite.py` builds a deterministic source archive, excluding
+local settings, databases, uploaded media and bytecode. The archive is a generated
+static asset excluded from Git. Application manifests can now specify a ZIP
+archive in addition to individual source files. The generic worker unpacks it
+into MEMFS; it does not import Wagtail or know how the project is configured.
+
+Dependency investigation found Pyodide 0.29.3 builds for all required native
+extensions. The local environment has newer Pillow/Pydantic versions, so the
+manifest preloads the versions supplied by the pinned Pyodide distribution:
+
+| Package | Browser version | Purpose |
+| --- | --- | --- |
+| Pillow | 11.3.0 | Image decoding and resizing |
+| pillow-heif | 1.1.1 | Willow's required HEIF extra |
+| pydantic | 2.12.5 | Django Ninja/API dependency |
+| pydantic-core | 2.41.5 | Compiled Rust validation core |
+
+These satisfy Wagtail 8.1's dependency constraints. Remaining packages are pinned
+in the Wagtail manifest. Micropip resolves their metadata normally; no dependency
+checks are disabled and no placeholder packages are installed. Browser diagnostics
+report the actual native package versions. HEIF is installed but its file formats
+have not been tested.
+
+The browser settings reuse the existing templates, model, migrations and URL
+configuration. Additional standard static/media views serve installed assets and
+uploaded files within the virtual URL prefix. Wagtail's document serve view
+streams downloads through the buffered WSGI bridge. Gravatar and remote update
+checks are disabled using documented Wagtail settings; email stays in memory.
+
+Local integration checks passed for page publishing, real multipart image and
+document uploads, stored renditions and media/download serving. The browser suite
+passed all 12 checks in Chrome 158 using the actual Pyodide dependencies:
+frontend, login, admin assets, editing/publishing, image upload and thumbnail,
+resizing, iframe refresh, document upload/download and restart restoration of
+the baseline, empty media storage and anonymous session state. All database and
+media state remains disposable; no IndexedDB or durable application storage is used.
+The earlier browser suites also passed again: 13 baseline checks and 16 WSGI/Django
+checks, for 41 browser checks in total. A direct Wagtail admin URL opened in a
+fresh context bootstrapped the correct example and redirected to login. Native
+validation passed 25 checks across Node, Python and the separate Wagtail suite;
+Django's system check reported no issues.
+
+The standard HomePage only exposes inherited page fields; the publish check
+changes its title and verifies the frontend document title. PNG and text uploads
+are validated. Other image formats, bulk uploads, every admin feature, large
+files, HTTPS hosting and browsers other than Chromium remain unverified.
 
 References: [Pyodide workers](https://pyodide.org/en/stable/usage/webworker.html),
 [service-worker fetch events](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/fetch_event),

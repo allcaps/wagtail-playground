@@ -43,6 +43,11 @@ async function handle(message) {
     }
     const directory = '/application';
     pyodide.FS.mkdirTree(directory);
+    if (manifest.archive) {
+      const archive = await fetch(new URL(manifest.archive, manifestURL));
+      if (!archive.ok) throw new Error(`Could not load application archive: ${manifest.archive}. Build the example package first.`);
+      pyodide.unpackArchive(await archive.arrayBuffer(), 'zip', { extractDir: directory });
+    }
     for (const file of manifest.files) {
       const response = await fetch(new URL(file, manifestURL));
       if (!response.ok) throw new Error(`Could not load application file: ${file}`);
