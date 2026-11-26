@@ -201,6 +201,44 @@ Django 6.1.3:
   interpreters. The educational checks load the built archive, verify the
   unextended model and complete migrations, then exercise publishing and uploads.
 
+### Named educational projects and launcher
+
+The main launcher at `/` now offers only educational projects. It asks for a
+display name when creating a workspace and lists existing projects, ordered by
+their most recent opening/creation time. Opening the chooser does not start a
+Python worker. Selecting a project opens the Wagtail preview; **All projects**
+returns to the list. The address bar, iframe navigation, restart and reset remain.
+Runtime versions are available under **Runtime details** instead of the earlier
+socket-probe output.
+
+`web/project-catalog.js` stores metadata in the IndexedDB database
+`wagtail-educational-projects`. Display names allow spaces and Unicode; new IDs
+are UUIDs. Duplicate names use independent IDs. Catalog writes wait for the
+transaction's commit and report failures. Metadata is separate from each
+project's IDBFS data, so resetting database/media retains the name and list entry.
+Direct legacy educational links retain their IDs and gain catalog entries.
+
+The chooser also uses `indexedDB.databases()` to discover earlier educational
+IDBFS mounts, listing them by their original IDs until named-project metadata is
+available. It ignores the original demosite namespace. Metadata updates read and
+write within a single transaction, so opening old links cannot overwrite a
+project name set by another tab. The project worker still owns the exclusive
+data lock; catalog access does not bypass it.
+
+Proof-of-concept examples use the archived `/poc.html` launcher and are not linked
+from the educational interface. Their Python/HTTP and Django regression pages
+now launch that archive. A top-level `/app/...` URL without a project ID shows
+the chooser and carries its application path into the selected project instead
+of silently creating a new workspace.
+
+Chromium 158 verification: all 13 project-catalog/chooser checks passed, including
+invalid names/IDs, duplicate and HTML-like names, concurrent metadata operations,
+transaction failure, legacy discovery and avoiding worker startup on the chooser.
+All 26 educational Wagtail checks passed, including creation through the name
+form, publishing, reopening through the saved list after a reload, and retaining
+the project name after reset. The archived Python/HTTP and WSGI/Django browser
+checks and all 16 Node plus 13 Python discovery checks also passed.
+
 ### Database and media persistence
 
 On `educational-vs-code`, Wagtail opts into IDBFS using the application manifest's

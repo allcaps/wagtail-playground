@@ -22,7 +22,7 @@ async function waitFor(read, description, timeout = 180000) {
 }
 
 try {
-  playground.src = '/?example=wsgi';
+  playground.src = '/poc.html?example=wsgi';
   let app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.contentDocument?.querySelector('#cookie') && frame;
@@ -37,7 +37,7 @@ try {
   check(true, 'Cookie set before a redirect reaches the next WSGI request');
   check(app.contentDocument.cookie.includes('second=present') && !app.contentDocument.cookie.includes('demo=remembered'), 'Repeated cookies and HttpOnly visibility');
 
-  playground.src = '/?example=django';
+  playground.src = '/poc.html?example=django';
   app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.contentDocument?.querySelector('#django-ready') && frame;

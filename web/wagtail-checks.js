@@ -25,13 +25,27 @@ async function waitFor(read, description, timeout = 300000) {
 }
 
 try {
-  const example = new URL(location.href).searchParams.get('example') === 'education' ? 'education' : 'wagtail';
-  const project = `checks-${crypto.randomUUID()}`;
-  playground.src = `/?example=${example}&project=${project}`;
+  const example = new URL(location.href).searchParams.get('example') === 'wagtail' ? 'wagtail' : 'education';
+  const projectName = `Lesson ${crypto.randomUUID()}`;
+  let project = `checks-${crypto.randomUUID()}`;
+  if (example === 'education') {
+    playground.src = '/';
+    await waitFor(() => playground.contentDocument?.querySelector('#create')?.disabled === false, 'project chooser');
+    check(!playground.contentDocument.querySelector('a[href*="poc"]'), 'Educational launcher has no proof-of-concept navigation');
+    playground.contentDocument.querySelector('#project-name').value = projectName;
+    playground.contentDocument.querySelector('#create-project').requestSubmit();
+  } else {
+    playground.src = `/poc.html?example=wagtail&project=${project}`;
+  }
   let app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'Wagtail frontend');
+  if (example === 'education') {
+    project = new URL(playground.contentWindow.location.href).searchParams.get('project');
+    check(project && project !== projectName && playground.contentDocument.querySelector('#project-title').textContent === projectName,
+      'Named project creation uses a stable ID and displays its name');
+  }
   const prefix = new URL(app.src).pathname.replace(/\/$/, '');
   const request = (...args) => playground.contentWindow.fetch(...args);
   const baselineTitle = app.contentDocument.title;
@@ -147,9 +161,20 @@ try {
   }, 'browser reload with saved project');
   check(app.contentDocument.title.includes('Published from the browser'), 'Browser reload preserves published pages');
   const resumeURL = playground.contentWindow.location.href;
-  playground.src = 'about:blank';
-  await waitFor(() => !playground.contentDocument?.querySelector('#application'), 'closing the saved project');
-  playground.src = resumeURL;
+  if (example === 'education') {
+    playground.contentDocument.querySelector('#workspace > a').click();
+    const saved = await waitFor(() => [...(playground.contentDocument?.querySelectorAll('#project-list a') || [])]
+      .find((link) => new URL(link.href).searchParams.get('project') === project), 'saved project list');
+    check(saved.textContent === projectName, 'All projects lists the saved project by name');
+    playground.contentWindow.location.reload();
+    const restored = await waitFor(() => [...(playground.contentDocument?.querySelectorAll('#project-list a') || [])]
+      .find((link) => new URL(link.href).searchParams.get('project') === project), 'saved project list after reload');
+    restored.click();
+  } else {
+    playground.src = 'about:blank';
+    await waitFor(() => !playground.contentDocument?.querySelector('#application'), 'closing the saved project');
+    playground.src = resumeURL;
+  }
   app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.contentDocument?.title.includes('Published from the browser') && frame;
@@ -174,6 +199,10 @@ try {
       && frame.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'persisted reset after browser reload');
   check(restarted.contentDocument.title === baselineTitle, 'Reset stays cleared after a browser reload');
+  if (example === 'education') {
+    check(playground.contentDocument.querySelector('#project-title').textContent === projectName,
+      'Reset keeps the project identity and display name');
+  }
   const newPrefix = new URL(restarted.src).pathname.replace(/\/$/, '');
   const oldMedia = new URL(thumbnailURL).pathname.slice(prefix.length);
   const oldDocument = new URL(documentURL).pathname.slice(prefix.length);

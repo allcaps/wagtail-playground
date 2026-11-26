@@ -41,7 +41,7 @@ try {
   lines.push(`Socket probes: ${JSON.stringify(await runtime.request('http-init'))}`);
   runtime.close();
 
-  playground.src = '/?path=/nested/page/?from=checks';
+  playground.src = '/poc.html?path=/nested/page/?from=checks';
   const app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.contentDocument?.querySelector('#request-count') && frame;

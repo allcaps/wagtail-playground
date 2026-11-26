@@ -69,11 +69,17 @@ Code integration are not implemented yet.
 
 ## Phase 1 Fresh default tutorial starter
 
-Implemented and verified in Chromium 158. Launch with `/?example=education`.
+Implemented and verified in Chromium 158. Open `/` to create or select a project.
 The generated starter is in `demoproject/`; build its archive using
 `python3 scripts/package_education.py`. Browser configuration lives in
 `playground/education/`, with the shared Wagtail bootstrap kept outside the
 learner tree. See `docs/findings.md` for verification results.
+
+The educational launcher now lists named projects stored in a separate IndexedDB
+catalog. New projects use immutable IDs; existing educational IDBFS projects are
+discovered without changing their data. Reset retains the name and project ID.
+Proof-of-concept examples remain at `/poc.html` for regression checks and are
+absent from the educational launcher.
 
 Generate a new project using the pinned Wagtail version and its default template:
 

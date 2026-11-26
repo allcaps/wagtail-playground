@@ -11,6 +11,15 @@ button { font: inherit; padding: .5rem 1rem; margin-top: .75rem; cursor: pointer
 .address-controls { display: flex; gap: .5rem; margin-block: .5rem; }
 .address-controls input { flex: 1; min-width: 0; padding: .5rem; font: 1rem/1.5 monospace; border: 1px solid #888; border-radius: .3rem; }
 .address-controls button { margin-top: 0; }
+.project-controls { display: flex; gap: .5rem; margin-block: .5rem; }
+.project-controls input { flex: 1; min-width: 0; padding: .5rem; font: inherit; border: 1px solid #888; border-radius: .3rem; }
+.project-controls button { margin-top: 0; }
+#project-list { list-style: none; padding: 0; }
+#project-list li { padding-block: .75rem; border-bottom: 1px solid #888; }
+#project-list a { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.project-date { font-size: .875rem; }
+#projects-error { color: light-dark(#a71919, #ffa0a0); }
+#projects-error:empty { display: none; }
 #address-error { margin-block: .5rem; color: light-dark(#a71919, #ffa0a0); }
 #address-error:empty { display: none; }
 iframe { width: 100%; min-height: 26rem; border: 1px solid #888; border-radius: .3rem; background: light-dark(white, #121212); }
