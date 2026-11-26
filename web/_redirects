@@ -1,0 +1,2 @@
+# Netlify-style static hosting: bootstrap direct application URLs before a SW exists.
+/app/* /index.html 200

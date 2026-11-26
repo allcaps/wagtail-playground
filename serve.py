@@ -1,0 +1,31 @@
+"""Static development server with the same navigation fallback needed on hosting."""
+
+import argparse
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+class StaticHandler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if urlsplit(self.path).path.startswith("/app/"):
+            self.path = "/index.html"
+        super().do_GET()
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+    directory = Path(__file__).parent / "web"
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), partial(StaticHandler, directory=str(directory)))
+    print(f"Playground: http://localhost:{args.port}/", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.server_close()
