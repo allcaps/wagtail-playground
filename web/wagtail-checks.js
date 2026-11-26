@@ -25,8 +25,9 @@ async function waitFor(read, description, timeout = 300000) {
 }
 
 try {
+  const example = new URL(location.href).searchParams.get('example') === 'education' ? 'education' : 'wagtail';
   const project = `checks-${crypto.randomUUID()}`;
-  playground.src = `/?example=wagtail&project=${project}`;
+  playground.src = `/?example=${example}&project=${project}`;
   let app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
@@ -34,7 +35,9 @@ try {
   const prefix = new URL(app.src).pathname.replace(/\/$/, '');
   const request = (...args) => playground.contentWindow.fetch(...args);
   const baselineTitle = app.contentDocument.title;
-  check(baselineTitle.includes('Home'), 'Existing demosite frontend and templates');
+  check(baselineTitle.includes('Home'), `${example === 'education' ? 'Default demoproject' : 'Existing demosite'} frontend and templates`);
+  const info = JSON.parse(playground.contentDocument.querySelector('#diagnostics').textContent);
+  check(info.storage.directory.includes(example === 'education' ? '/educational-demoproject-v1/' : '/educational-wagtail-v1/'), 'Saved project uses the correct baseline namespace');
   lines.push(playground.contentDocument.querySelector('#diagnostics').textContent);
 
   app.contentDocument.querySelector('a.option-three').click();

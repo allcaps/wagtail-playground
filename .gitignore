@@ -8,3 +8,7 @@ __pycache__/
 .DS_Store
 /web/examples/django/db.sqlite3
 /web/examples/wagtail/application.zip
+/web/examples/education/application.zip
+/demoproject/*.sqlite3*
+/demoproject/media/
+/demoproject/static/

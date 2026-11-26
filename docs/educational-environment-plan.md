@@ -23,7 +23,7 @@ findings and blockers in `docs/findings.md`, including browser and package versi
 | Phase | Deliverable | Status |
 | --- | --- | --- |
 | 0 | Browser runtime and saved database/media | Complete |
-| 1 | Fresh default tutorial starter | Not started |
+| 1 | Fresh default tutorial starter | Complete |
 | 2 | VS Code web integration proof | Not started |
 | 3 | Saved source workspace and runtime lifecycle | Not started |
 | 4 | VS Code editing connected to the workspace | Not started |
@@ -68,6 +68,12 @@ Source editing, generated-file persistence, management-command controls and VS
 Code integration are not implemented yet.
 
 ## Phase 1 Fresh default tutorial starter
+
+Implemented and verified in Chromium 158. Launch with `/?example=education`.
+The generated starter is in `demoproject/`; build its archive using
+`python3 scripts/package_education.py`. Browser configuration lives in
+`playground/education/`, with the shared Wagtail bootstrap kept outside the
+learner tree. See `docs/findings.md` for verification results.
 
 Generate a new project using the pinned Wagtail version and its default template:
 

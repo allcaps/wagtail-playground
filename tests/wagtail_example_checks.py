@@ -6,9 +6,12 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "demosite"), str(ROOT / "playground/wagtail")]
+EDUCATIONAL = os.environ.get("WAGTAIL_EXAMPLE") == "education"
+if not EDUCATIONAL:
+    sys.path[:0] = [str(ROOT / "demosite"), str(ROOT / "playground/wagtail")]
 
 
 class WagtailExampleTests(unittest.TestCase):
@@ -17,8 +20,17 @@ class WagtailExampleTests(unittest.TestCase):
         cls.temporary = tempfile.TemporaryDirectory()
         os.environ["DEMO_DATABASE"] = str(Path(cls.temporary.name) / "db.sqlite3")
         os.environ["DEMO_MEDIA_ROOT"] = str(Path(cls.temporary.name) / "media")
-        from wagtail_bootstrap import initialize
-        initialize({"prefix": "/app/wagtail-test", "origin": "http://localhost:8000"})
+        config = {"prefix": "/app/wagtail-test", "origin": "http://localhost:8000"}
+        if EDUCATIONAL:
+            directory = Path(cls.temporary.name) / "application"
+            with ZipFile(ROOT / "web/examples/education/application.zip") as archive:
+                archive.extractall(directory)
+            sys.path.insert(0, str(directory))
+            from education_bootstrap import initialize
+            config["directory"] = str(directory)
+        else:
+            from wagtail_bootstrap import initialize
+        initialize(config)
 
     @classmethod
     def tearDownClass(cls):
@@ -31,6 +43,19 @@ class WagtailExampleTests(unittest.TestCase):
         from django.test import Client
         self.client = Client(enforce_csrf_checks=True, HTTP_HOST="localhost:8000")
         self.client.force_login(get_user_model().objects.get(username="admin"))
+
+    def test_initialized_starter(self):
+        from django.contrib.auth import get_user_model
+        from django.db import connection
+        from django.db.migrations.executor import MigrationExecutor
+        from home.models import HomePage
+        self.assertTrue(get_user_model().objects.get(username="admin").is_superuser)
+        self.assertEqual([field.name for field in HomePage._meta.local_fields], ["page_ptr"])
+        executor = MigrationExecutor(connection)
+        self.assertEqual(executor.migration_plan(executor.loader.graph.leaf_nodes()), [])
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Welcome to your new Wagtail site", response.content)
 
     def test_frontend_and_page_publish(self):
         from bs4 import BeautifulSoup

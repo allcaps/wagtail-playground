@@ -10,7 +10,7 @@ def initialize(config):
     os.environ["PLAYGROUND_PREFIX"] = config["prefix"]
     os.environ["PLAYGROUND_HOST"] = origin.hostname
     os.environ["PLAYGROUND_ORIGIN"] = config["origin"]
-    os.environ["DJANGO_SETTINGS_MODULE"] = "wagtail_settings"
+    os.environ["DJANGO_SETTINGS_MODULE"] = config.get("settingsModule", "wagtail_settings")
     if config.get("dataDirectory"):
         data_directory = Path(config["dataDirectory"])
         os.environ["DEMO_DATABASE"] = str(data_directory / "db.sqlite3")
@@ -39,7 +39,7 @@ def initialize(config):
     )
     return application, {
         "framework": "Wagtail", "wagtail": wagtail.__version__, "django": django.get_version(),
-        "database": "SQLite; demosite migrations applied in the browser",
+        "database": f"SQLite; {config.get('projectName', 'demosite')} migrations applied in the browser",
         "persistence": "Database and uploads saved in this browser" if config.get("dataDirectory") else "Disposable worker memory",
         "credentials": "admin / changeme",
         "image_and_validation_packages": {

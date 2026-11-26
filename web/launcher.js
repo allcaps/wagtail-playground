@@ -19,10 +19,11 @@ let requestedExample = incoming.searchParams.get('example');
 if (applicationPath) {
   requestedExample = 'http';
   if (applicationId.startsWith('django-')) requestedExample = 'django';
+  else if (applicationId.startsWith('education-')) requestedExample = 'education';
   else if (applicationId.startsWith('wagtail-')) requestedExample = 'wagtail';
   else if (applicationId.startsWith('wsgi-')) requestedExample = 'wsgi';
 }
-const example = ['wagtail', 'django', 'wsgi'].includes(requestedExample) ? requestedExample : 'http';
+const example = ['education', 'wagtail', 'django', 'wsgi'].includes(requestedExample) ? requestedExample : 'http';
 const project = incoming.searchParams.get('project') || 'tutorial';
 let path = applicationPath ? (applicationPath[1] || '/') + incoming.search + incoming.hash : incoming.searchParams.get('path') || '/';
 if (!path.startsWith('/') || path.startsWith('//')) path = '/';
@@ -34,12 +35,12 @@ const ownerURL = new URL('/', location.origin);
 ownerURL.searchParams.set('runtime', runtimeId);
 ownerURL.searchParams.set('path', path);
 if (example !== 'http') ownerURL.searchParams.set('example', example);
-if (example === 'wagtail') ownerURL.searchParams.set('project', project);
+if (['education', 'wagtail'].includes(example)) ownerURL.searchParams.set('project', project);
 history.replaceState(null, '', ownerURL);
 const runtime = new PythonRuntime();
 const restartURL = new URL('/', location.origin);
 if (example !== 'http') restartURL.searchParams.set('example', example);
-if (example === 'wagtail') restartURL.searchParams.set('project', project);
+if (['education', 'wagtail'].includes(example)) restartURL.searchParams.set('project', project);
 
 restart.addEventListener('click', async () => {
   restart.disabled = true;
@@ -181,7 +182,8 @@ try {
   const probes = await runtime.request('http-init');
   let applicationInfo = {};
   if (example !== 'http') {
-    status.textContent = example === 'wagtail' ? 'Installing Wagtail and preparing the demosite…'
+    status.textContent = example === 'education' ? 'Installing Wagtail and preparing demoproject…'
+      : example === 'wagtail' ? 'Installing Wagtail and preparing the demosite…'
       : example === 'django' ? 'Installing Django and preparing SQLite…' : 'Loading the WSGI example…';
     applicationInfo = await runtime.request('application-init', {
       manifestURL: `/examples/${example}/manifest.json`, prefix, origin: location.origin, project,
@@ -193,10 +195,10 @@ try {
     reset.hidden = false;
     document.querySelector('#state-description').textContent = 'Pages and uploads are saved in this browser. Restart preview keeps them; Reset project deletes them. Sign in again after restarting.';
   }
-  const titles = { wagtail: 'Wagtail in your browser', django: 'Django in your browser', wsgi: 'Python through WSGI', http: 'Browser requests, Python responses' };
+  const titles = { education: 'Learn Wagtail in your browser', wagtail: 'Wagtail in your browser', django: 'Django in your browser', wsgi: 'Python through WSGI', http: 'Browser requests, Python responses' };
   document.querySelector('h1').textContent = titles[example];
   const phases = { wagtail: 5, django: 4, wsgi: 3, http: 2 };
-  document.title = `Wagtail Playground · Phase ${phases[example]}`;
+  document.title = example === 'education' ? 'Wagtail Playground · Tutorial starter' : `Wagtail Playground · Phase ${phases[example]}`;
   diagnostics.textContent = JSON.stringify({ ...info, sockets: probes, ...applicationInfo }, null, 2);
   status.textContent = 'Python ready. Activating request interception…';
   const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });

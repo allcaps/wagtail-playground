@@ -13,6 +13,7 @@ From this directory, with Python 3.9 or later:
 
 ```sh
 python3 scripts/package_demosite.py
+python3 scripts/package_education.py
 python3 serve.py
 ```
 
@@ -20,6 +21,7 @@ Open <http://localhost:8000/?example=wagtail> for Wagtail, or select an earlier
 example from the launcher. Phase 1 is at <http://localhost:8000/phase-1/>,
 Phase 2 at <http://localhost:8000/> and plain WSGI at
 <http://localhost:8000/?example=wsgi>. Use `--port 8001` if needed.
+The educational tutorial starter is at <http://localhost:8000/?example=education>.
 The server serves static files and an application-navigation fallback. It does
 not execute application Python: that happens in the browser's worker.
 
@@ -122,6 +124,33 @@ serving views with the runtime URL prefix. Remote avatars and Wagtail update
 checks are disabled; email uses Django's in-memory backend. No framework internals
 are patched, and Wagtail-specific code stays outside the shared runtime.
 
+## Educational tutorial starter
+
+Open <http://localhost:8000/?example=education> to use the fresh default project
+in `demoproject/`. It was generated with `wagtail start demoproject` using
+Wagtail 8.1 and Django 6.1.3, matching the pinned browser runtime. The generated
+source is unchanged, including `HomePage(Page): pass`, `manage.py`, requirements,
+settings, templates, static assets and starter migrations. The database and
+**admin / changeme** account are initialized in the browser, ready for
+[Extend the HomePage model](https://docs.wagtail.org/en/stable/getting_started/tutorial.html#extend-the-homepage-model).
+
+Run `python3 scripts/package_education.py` after changing the starter or browser
+overlay. It packages the full learner tree under `source/` in
+`web/examples/education/application.zip`, with browser-only modules from
+`playground/education/` and the shared Wagtail bootstrap outside that tree.
+Local settings, databases, uploads, collected static files and bytecode are excluded.
+The archive is deterministic and excluded from Git. Hosting needs the generated
+archive as well as the other `web/` files.
+
+This starter saves its database and media under `educational-demoproject-v1`,
+separate from the original demosite's `educational-wagtail-v1` storage. Both
+examples can use the same project ID without sharing data. For example,
+`/?example=education&project=my-lesson` selects an independent tutorial project.
+Restart preview retains its data; Reset project restores the default starter and
+initialized database. Existing demosite projects remain available at
+`/?example=wagtail`. Source editing and persistence are planned in later phases;
+source currently reloads from the packaged baseline on every launch.
+
 ## Checks
 
 Run the dependency-free checks:
@@ -136,12 +165,13 @@ To include the Django integration tests, use the existing environment:
 ```sh
 .venv/bin/python -m unittest discover -s tests -p 'test_*.py'
 .venv/bin/python tests/wagtail_example_checks.py
+WAGTAIL_EXAMPLE=education .venv/bin/python tests/wagtail_example_checks.py
 ```
 
 Without Django installed, those three tests are skipped; the other Python tests
 need only the standard library.
-The three Wagtail integration tests run in a separate interpreter because Django
-cannot switch projects after initialization. They use the installed Wagtail/Pillow
+The four Wagtail integration tests run in a separate interpreter for each starter
+because Django cannot switch projects after initialization. They use the installed Wagtail/Pillow
 versions and temporary databases/media, so the browser suite remains the check for
 Pyodide's native packages.
 
@@ -162,6 +192,8 @@ login, admin assets, page publishing, PNG upload, stored thumbnail generation,
 image resizing, iframe refresh, document upload/download, persistence across
 restart/reload/reopening, and Reset project cleanup. Each run uses an isolated
 project ID. Package the demosite before running this page.
+Use <http://localhost:8000/wagtail-checks.html?example=education> to run the same
+checks against the educational starter. Package that starter first.
 
 Also perform these navigation checks in a fresh Chromium profile or incognito
 window with no existing service-worker registration:
