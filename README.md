@@ -1,5 +1,8 @@
 # Wagtail Playground
 
+See the [educational environment implementation plan](docs/educational-environment-plan.md)
+for the phased VS Code and tutorial workspace work on `educational-vs-code`.
+
 An exploratory browser-only Python runtime with examples for Phases 1–5 of
 [the plan](plan.md): a Python worker, browser HTTP navigation, WSGI and vanilla
 Django, then the existing Wagtail project in `demosite/`.
