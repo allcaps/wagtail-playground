@@ -6,3 +6,4 @@
 __pycache__/
 *.py[cod]
 .DS_Store
+/web/examples/django/db.sqlite3

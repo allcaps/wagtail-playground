@@ -1,8 +1,9 @@
-// Pin the runtime; no micropip or third-party Python packages are used.
+// Pin the runtime. Only application manifests opt into third-party packages.
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/';
 let pyodide;
 let output = [];
 let queue = Promise.resolve();
+let applicationReady = false;
 
 async function handle(message) {
   if (message.type === 'init') {
@@ -29,9 +30,41 @@ async function handle(message) {
     pyodide.runPython(await response.text());
     return JSON.parse(pyodide.runPython('probe_http_servers()'));
   }
+  if (message.type === 'application-init') {
+    const manifestURL = new URL(message.manifestURL, self.location.origin);
+    const response = await fetch(manifestURL);
+    if (!response.ok) throw new Error('Could not load application manifest.');
+    const manifest = await response.json();
+    if (manifest.pyodidePackages?.length) await pyodide.loadPackage(manifest.pyodidePackages);
+    if (manifest.packages.length) {
+      await pyodide.loadPackage('micropip');
+      pyodide.globals.set('requirements_json', JSON.stringify(manifest.packages));
+      await pyodide.runPythonAsync('import micropip, json\nawait micropip.install(json.loads(requirements_json))');
+    }
+    const directory = '/application';
+    pyodide.FS.mkdirTree(directory);
+    for (const file of manifest.files) {
+      const response = await fetch(new URL(file, manifestURL));
+      if (!response.ok) throw new Error(`Could not load application file: ${file}`);
+      const path = `${directory}/${file}`;
+      pyodide.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
+      pyodide.FS.writeFile(path, await response.text());
+    }
+    const bridge = await fetch('/wsgi_bridge.py');
+    if (!bridge.ok) throw new Error('Could not load WSGI bridge.');
+    pyodide.runPython(await bridge.text());
+    pyodide.globals.set('config_json', JSON.stringify({
+      directory, entrypoint: manifest.entrypoint, prefix: message.prefix, origin: message.origin,
+    }));
+    const info = JSON.parse(pyodide.runPython('initialize_application(config_json)'));
+    applicationReady = true;
+    return info;
+  }
   if (message.type === 'http') {
     pyodide.globals.set('request_json', JSON.stringify(message.request));
-    return JSON.parse(pyodide.runPython('handle_request(request_json)'));
+    const result = JSON.parse(pyodide.runPython(applicationReady
+      ? 'handle_wsgi_request(request_json)' : 'handle_request(request_json)'));
+    return result;
   }
   throw new Error(`Unknown worker operation: ${message.type}`);
 }

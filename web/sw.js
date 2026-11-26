@@ -17,11 +17,6 @@ self.addEventListener('fetch', (event) => {
 });
 
 async function forwardRequest(request, runtimeId, path) {
-  if (!['GET', 'HEAD'].includes(request.method)) {
-    return new Response('Phase 2 supports GET and HEAD only. Request bodies arrive in Phase 3.', {
-      status: 405, headers: { allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' },
-    });
-  }
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   // Client.url can retain the document's original URL after replaceState().
   // Ask live pages for identity instead; this also survives SW eviction.
@@ -44,6 +39,7 @@ async function forwardRequest(request, runtimeId, path) {
   } catch {
     owner = undefined;
   }
+  const requestBody = ['GET', 'HEAD'].includes(request.method) ? [] : Array.from(new Uint8Array(await request.arrayBuffer()));
   if (!owner) {
     return new Response('The Python runtime has closed. Open the playground launcher again.', {
       status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
@@ -60,12 +56,17 @@ async function forwardRequest(request, runtimeId, path) {
       };
       owner.postMessage({
         type: 'http', runtimeId,
-        request: { method: request.method, path, prefix: `/app/${runtimeId}` },
+        request: {
+          method: request.method, path, prefix: `/app/${runtimeId}`, url: request.url,
+          headers: Array.from(request.headers.entries()), body: requestBody,
+        },
       }, [channel.port2]);
     });
     if (reply.error) throw new Error(reply.error);
     const { status, headers, body } = reply.response;
-    return new Response(request.method === 'HEAD' ? null : body, { status, headers });
+    const responseBody = request.method === 'HEAD' || [204, 205, 304].includes(status)
+      ? null : Array.isArray(body) ? new Uint8Array(body) : body;
+    return new Response(responseBody, { status, headers });
   } catch (error) {
     return new Response(`Python request failed:\n${error.message}`, {
       status: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },

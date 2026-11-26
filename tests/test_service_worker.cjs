@@ -6,7 +6,7 @@ const vm = require('node:vm');
 function serviceWorker(windows = []) {
   const handlers = {};
   const context = vm.createContext({
-    URL, Response, MessageChannel, setTimeout, clearTimeout,
+    URL, Response, MessageChannel, Uint8Array, setTimeout, clearTimeout,
     fetch: async (url) => new Response(`Static file: ${url}`),
     self: {
       location: { origin: 'https://playground.example' },
@@ -19,7 +19,10 @@ function serviceWorker(windows = []) {
   return (path, options = {}) => {
     let response;
     handlers.fetch({
-      request: { url: `https://playground.example${path}`, method: 'GET', ...options },
+      request: {
+        url: `https://playground.example${path}`, method: 'GET', headers: new Headers(),
+        arrayBuffer: async () => new ArrayBuffer(0), ...options,
+      },
       respondWith: (value) => { response = value; },
     });
     return response;
@@ -39,12 +42,10 @@ test('direct top-level navigation gets launcher instead of orphan Python respons
   assert.equal(await response.text(), 'Static file: /index.html');
 });
 
-test('missing owner gives 503; unsupported methods give 405', async () => {
+test('missing owner gives 503', async () => {
   const dispatch = serviceWorker();
   assert.equal((await dispatch('/app/missing/')).status, 503);
-  const response = await dispatch('/app/missing/', { method: 'POST' });
-  assert.equal(response.status, 405);
-  assert.equal(response.headers.get('allow'), 'GET, HEAD');
+  assert.equal((await dispatch('/app/missing/', { method: 'POST' })).status, 503);
 });
 
 test('requests route to the matching owner; query, status and headers survive', async () => {
@@ -59,7 +60,11 @@ test('requests route to the matching owner; query, status and headers survive', 
         return;
       }
       requests.push(message);
-      ports[0].postMessage({ response: { status: 404, headers: [['x-python', 'yes']], body: 'Missing' } });
+      const echo = message.request.path === '/echo/';
+      ports[0].postMessage({ response: {
+        status: echo ? 200 : 404, headers: [['x-python', 'yes']],
+        body: echo ? message.request.body : 'Missing',
+      } });
       ports[0].close();
     },
   };
@@ -80,6 +85,15 @@ test('requests route to the matching owner; query, status and headers survive', 
   assert.equal(requests[0].request.prefix, '/app/correct');
   const head = await dispatch('/app/correct/', { method: 'HEAD' });
   assert.equal(await head.text(), '');
+  const echo = await dispatch('/app/correct/echo/', {
+    method: 'POST', headers: new Headers({ 'content-type': 'application/octet-stream' }),
+    arrayBuffer: async () => new Uint8Array([0, 128, 255]).buffer,
+  });
+  assert.equal(requests[2].request.method, 'POST');
+  assert.deepEqual(Array.from(requests[2].request.body), [0, 128, 255]);
+  assert.equal(requests[2].request.headers[0][0], 'content-type');
+  assert.equal(echo.status, 200);
+  assert.deepEqual([...new Uint8Array(await echo.arrayBuffer())], [0, 128, 255]);
 });
 
 test('Python failures produce visible 500 responses', async () => {

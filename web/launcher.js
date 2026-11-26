@@ -1,4 +1,5 @@
 import { PythonRuntime } from '/runtime.js';
+import { RuntimeCookies } from '/cookies.js';
 
 const status = document.querySelector('#status');
 const diagnostics = document.querySelector('#diagnostics');
@@ -7,13 +8,23 @@ const refresh = document.querySelector('#refresh');
 const direct = document.querySelector('#direct');
 const incoming = new URL(location.href);
 const applicationPath = incoming.pathname.match(/^\/app\/[^/]+(\/.*)?$/);
+const applicationId = incoming.pathname.split('/')[2] || '';
+let requestedExample = incoming.searchParams.get('example');
+if (applicationPath) {
+  requestedExample = 'http';
+  if (applicationId.startsWith('django-')) requestedExample = 'django';
+  else if (applicationId.startsWith('wsgi-')) requestedExample = 'wsgi';
+}
+const example = ['django', 'wsgi'].includes(requestedExample) ? requestedExample : 'http';
 let path = applicationPath ? (applicationPath[1] || '/') + incoming.search : incoming.searchParams.get('path') || '/';
 if (!path.startsWith('/') || path.startsWith('//')) path = '/';
-const runtimeId = crypto.randomUUID();
+const runtimeId = `${example === 'http' ? '' : `${example}-`}${crypto.randomUUID()}`;
 const prefix = `/app/${runtimeId}`;
+const cookies = new RuntimeCookies(prefix);
 const ownerURL = new URL('/', location.origin);
 ownerURL.searchParams.set('runtime', runtimeId);
 ownerURL.searchParams.set('path', path);
+if (example !== 'http') ownerURL.searchParams.set('example', example);
 history.replaceState(null, '', ownerURL);
 const runtime = new PythonRuntime();
 
@@ -26,7 +37,18 @@ navigator.serviceWorker?.addEventListener('message', async ({ data, ports }) => 
   }
   if (data?.type !== 'http' || data.runtimeId !== runtimeId || !ports[0]) return;
   try {
+    if (example === 'http' && !['GET', 'HEAD'].includes(data.request.method)) {
+      ports[0].postMessage({ response: {
+        status: 405, headers: [['allow', 'GET, HEAD']], body: 'Phase 2 supports GET and HEAD only.',
+      } });
+      return;
+    }
+    data.request.headers = data.request.headers.filter(([name]) => name.toLowerCase() !== 'cookie');
+    const cookie = cookies.header(data.request.url);
+    if (cookie) data.request.headers.push(['Cookie', cookie]);
     const response = await runtime.request('http', { request: data.request });
+    cookies.remember(response.headers, data.request.url);
+    response.headers = response.headers.filter(([name]) => name.toLowerCase() !== 'set-cookie');
     ports[0].postMessage({ response });
   } catch (error) {
     status.textContent = `Application error: ${error.message}`;
@@ -55,7 +77,17 @@ try {
   }
   const info = await runtime.request('init', {}, 90000);
   const probes = await runtime.request('http-init');
-  diagnostics.textContent = JSON.stringify({ ...info, sockets: probes }, null, 2);
+  let applicationInfo = {};
+  if (example !== 'http') {
+    status.textContent = example === 'django' ? 'Installing Django and preparing SQLite…' : 'Loading the WSGI example…';
+    applicationInfo = await runtime.request('application-init', {
+      manifestURL: `/examples/${example}/manifest.json`, prefix, origin: location.origin,
+    }, 180000);
+  }
+  document.querySelector('h1').textContent = example === 'django'
+    ? 'Django in your browser' : example === 'wsgi' ? 'Python through WSGI' : 'Browser requests, Python responses';
+  document.title = `Wagtail Playground · ${example === 'django' ? 'Phase 4' : example === 'wsgi' ? 'Phase 3' : 'Phase 2'}`;
+  diagnostics.textContent = JSON.stringify({ ...info, sockets: probes, ...applicationInfo }, null, 2);
   status.textContent = 'Python ready. Activating request interception…';
   const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
   const serviceWorker = registration.installing || registration.waiting || registration.active;
@@ -89,7 +121,7 @@ try {
   frame.src = prefix + path;
   frame.hidden = false;
   refresh.disabled = false;
-  status.textContent = `Ready · Pyodide ${info.pyodide} · Python ${info.python.split(' ')[0]}`;
+  status.textContent = `Ready · Pyodide ${info.pyodide} · Python ${info.python.split(' ')[0]}${applicationInfo.django ? ` · Django ${applicationInfo.django}` : ''}`;
 } catch (error) {
   runtime.close();
   status.textContent = `Could not start playground: ${error.message}`;

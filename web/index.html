@@ -6,13 +6,15 @@
 <link rel="stylesheet" href="/style.css">
 <main>
   <a href="/phase-1/">Phase 1: Python in a worker</a>
+  <nav><a href="/">Phase 2: HTTP</a> · <a href="/?example=wsgi">Phase 3: WSGI</a> · <a href="/?example=django">Phase 4: Django</a></nav>
   <h1>Browser requests, Python responses</h1>
   <p id="status" role="status">Loading Python…</p>
   <p>Navigate inside the frame. The launcher keeps its Python worker alive.</p>
   <p><button id="refresh" disabled>Refresh application</button> <a id="direct" hidden>Open this application path in a new tab</a></p>
-  <iframe id="application" title="Python HTTP example" hidden></iframe>
+  <iframe id="application" title="Python application" hidden></iframe>
   <details><summary>Runtime and socket findings</summary><pre id="diagnostics">Waiting for Python.</pre></details>
   <p>State is disposable. Reloading this launcher starts a new runtime.</p>
+  <p><a href="/checks.html">Phase 1 and 2 checks</a> · <a href="/django-checks.html">WSGI and Django checks</a></p>
 </main>
 <script type="module" src="/launcher.js"></script>
 </html>

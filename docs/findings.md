@@ -1,11 +1,12 @@
-# Phases 1 and 2 findings
+# Playground findings
 
 ## Architecture and reuse
 
 Use Pyodide's loader, Python execution API and standard `Worker` messages. The
 runtime serializes operations because there is one interpreter per worker. JSON
-forms the input boundary; results and stdout return as text. No external Python
-packages, framework changes, bundler or RPC library are needed.
+forms the input boundary; execution results and stdout return as text. Phases 1
+and 2 use no external Python packages. No framework changes, bundler or RPC
+library are needed.
 
 The service worker uses `fetch` events and `Response` objects. A one-use
 `MessageChannel` routes each application request through its owning launcher to
@@ -86,19 +87,88 @@ this is not yet an offline distribution. Other browsers remain unverified.
   sandbox cannot start a local server; localhost verification used the server
   started by the user.
 
-## Later phases
+## WSGI and Django
 
-The existing demo requests Django 6.1 and Wagtail 8.1. Neither is loaded or tested
-in these phases. Package compatibility, native extensions and version alignment
-need verification before framework integration; the existing demo proves the
-general approach, not this exact dependency combination.
+Phase 4 needs the Phase 3 transport, so both were added together while retaining
+the dependency-free plain WSGI demonstration. The WSGI bridge constructs
+`SCRIPT_NAME`, PEP 3333 path encoding, query strings, method, host/scheme, headers
+and a binary `wsgi.input`. It buffers byte output and preserves repeated response
+headers before adapting them to browser `Response` objects. Iterables are closed;
+streaming responses and large uploads have not been validated.
 
-Cookies require explicit investigation rather than blind response-header
-forwarding. The WordPress reference has a separate cookie store at
-`packages/php-wasm/universal/src/lib/http-cookie-store.ts`. WSGI, cookies,
-redirects, request bodies, binary responses and persistence are deliberately
-deferred to their planned phases.
+A declarative application manifest lists source files, Pyodide packages, pinned
+Python dependencies and a bootstrap entrypoint. The runtime contains no Django
+imports. The Django example uses its normal WSGI application and middleware,
+SQLite migrations, templates, model forms, authentication, database sessions and
+admin. Django's development static-file view serves installed admin assets and
+example assets through the bridge. Framework internals are unchanged.
+
+The pinned versions are Django 6.1.3, asgiref 3.13.0 and sqlparse 0.6.1, matching
+the installed environment. PyPI metadata confirmed pure-Python wheels compatible
+with Python 3.13. SQLite, hashlib and timezone data load from Pyodide 0.29.3's
+distribution. Package installation happens in-browser; this still needs network
+access to PyPI, files.pythonhosted.org and jsDelivr.
+
+Observed browser compatibility issue: Pyodide's running event loop triggers
+Django's `SynchronousOnlyOperation` guard during migrations. The Django bootstrap
+sets `DJANGO_ALLOW_ASYNC_UNSAFE` only on Emscripten. This is appropriate for this
+runtime because all Python operations are serialized, and each WSGI request and
+its database work complete synchronously. Adding concurrent Python request
+execution would require revisiting this decision. The standard PBKDF2 password
+hasher remains enabled; no weaker demo hasher is substituted.
+
+## Cookie transport
+
+Synthetic service-worker responses cannot be treated as ordinary network
+`Set-Cookie` responses. A jar in each launcher consumes each repeated cookie
+header and injects the appropriate `Cookie` header before Python handles the next
+request, including a redirect target. This follows the explicit-store approach
+of WordPress's `packages/php-wasm/universal/src/lib/http-cookie-store.ts`.
+
+The jar supports host-only cookies, path boundaries, expiry, Max-Age precedence,
+deletion and Secure matching. Cookie paths are scoped to the virtual runtime.
+Non-HttpOnly cookies are mirrored into `document.cookie` for application scripts;
+HttpOnly cookies stay in the launcher jar. Native HttpOnly isolation is not
+provided by this JavaScript store. Parent-domain cookies, cross-site SameSite
+semantics and syncing application JavaScript cookie writes back to the jar are
+outside this proof of concept. Django's normal forms use hidden CSRF tokens and
+the jar's cookie, so CSRF protection is retained.
+
+## Storage investigation
+
+The Django database is a file in Pyodide's default MEMFS. It survives application
+navigation while its owner worker lives, and disappears on owner restart. Media
+storage is not implemented in Phase 4.
+
+The chosen direction for Phase 5 is an IDBFS mount backed by IndexedDB, restoring
+before migrations and flushing completed writes with `FS.syncfs`. Mounting alone
+does not persist writes. The database should be closed or checkpointed before a
+snapshot is flushed; media needs the same persistence boundary. Independent tabs
+must not write a shared SQLite snapshot without coordination. Stable storage
+identity, explicit reset and restart acceptance checks belong with that work.
+This phase deliberately keeps disposable state while documenting those limits.
+See [Pyodide's filesystem documentation](https://pyodide.org/en/0.29.3/usage/file-system.html).
+
+## Phase 4 verification
+
+- Eight Node tests cover service-worker routing/body forwarding and cookie expiry,
+  HttpOnly visibility, repeated headers, host/path scoping, deletion and Secure.
+- Ten Python tests pass with the existing Django environment, including real
+  migrations, CSRF rejection, database writes, login, session-backed navigation,
+  admin, logout and static assets through WSGI. Standard-library bridge tests
+  check binary input/output, path encoding, headers and iterable cleanup.
+- A browser worker loaded the pinned Django packages, applied migrations and
+  created the administrator. Component checks through the real Pyodide WSGI
+  bridge and JavaScript cookie jar passed: template response, missing-CSRF 403,
+  note save and redirect, persisted note within the runtime, login, authenticated
+  account and admin, static CSS, logout and subsequent anonymous redirect. The
+  harness supplied local sources as fixtures; it did not exercise service-worker
+  navigation. Full browser transport verification is pending until the localhost
+  server is available again. `/django-checks.html` contains the full checks.
+- Wagtail, HTTPS hosting and other browsers remain unverified.
 
 References: [Pyodide workers](https://pyodide.org/en/stable/usage/webworker.html),
 [service-worker fetch events](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/fetch_event),
 [cookie header restrictions](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie).
+For Django integration, see [WSGI deployment](https://docs.djangoproject.com/en/6.1/howto/deployment/wsgi/)
+and [static files](https://docs.djangoproject.com/en/6.1/ref/contrib/staticfiles/).

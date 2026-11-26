@@ -1,9 +1,8 @@
 # Wagtail Playground
 
-An exploratory browser-only Python runtime. Phases 1 and 2 of [the plan](plan.md)
-are implemented: Python in a dedicated worker, then ordinary browser navigation
-handled by Python. Django, Wagtail and WSGI are later phases; the existing
-`demosite/` is not loaded yet.
+An exploratory browser-only Python runtime with examples for Phases 1–4 of
+[the plan](plan.md): a Python worker, browser HTTP navigation, WSGI and vanilla
+Django. The Wagtail project in `demosite/` remains separate and is not loaded yet.
 
 ## Run locally
 
@@ -13,13 +12,18 @@ From this directory, with Python 3.9 or later:
 python3 serve.py
 ```
 
-Open <http://localhost:8000/> for Phase 2 or
-<http://localhost:8000/phase-1/> for Phase 1. Use `--port 8001` if needed.
+Open <http://localhost:8000/?example=django> for Django, or select an earlier
+example from the launcher. Phase 1 is at <http://localhost:8000/phase-1/>,
+Phase 2 at <http://localhost:8000/> and plain WSGI at
+<http://localhost:8000/?example=wsgi>. Use `--port 8001` if needed.
 The server serves static files and an application-navigation fallback. It does
 not execute application Python: that happens in the browser's worker.
 
 The first load downloads pinned Pyodide 0.29.3 from jsDelivr. Internet access is
-required; loading may take a while. There are no package installs or build steps.
+required; loading may take a while. There are no local package installs or build steps.
+Django's manifest installs Django 6.1.3, asgiref 3.13.0 and sqlparse 0.6.1 in the
+browser using micropip. It also loads Pyodide's SQLite, hashlib and timezone data.
+The browser must reach PyPI and files.pythonhosted.org as well as jsDelivr.
 Python errors appear in the interface. A stalled interpreter times out and is
 terminated; reload the owner page to restart it.
 
@@ -32,20 +36,56 @@ Links and **Refresh application** retain Python state. Reloading the launcher
 starts a new runtime, retaining the current application path but resetting the
 request counter. Tabs have independent runtime IDs and state.
 
+## Django example
+
+The example is a small standalone Django project in `web/examples/django/`.
+Its manifest lists source files and pinned packages. The worker copies the files
+into its virtual filesystem, loads Django's standard WSGI application, applies
+migrations to SQLite and creates the demo administrator: **admin / changeme**.
+
+Add notes with a CSRF-protected form, log into the account page, and use Django
+admin to edit notes and users. Templates, sessions, authentication, CSRF validation,
+redirects and admin are Django's existing implementations. Application and admin
+static files pass through the same browser request bridge using Django's
+development static-file view.
+
+The plain WSGI example demonstrates a binary POST endpoint (`echo/`) and setting
+two cookies before a redirect. The buffered WSGI bridge is framework-agnostic;
+Django configuration and bootstrapping stay inside the example project.
+
+SQLite and sessions live in worker memory. Application refresh retains them;
+reloading or closing the launcher resets them. Persistence and media storage
+remain work for Phase 5; the storage investigation is recorded in the findings.
+
 ## Checks
 
 Run the dependency-free checks:
 
 ```sh
-node --test tests/test_service_worker.cjs
+node --test tests/*.cjs
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
+
+To include the Django integration tests, use the existing environment:
+
+```sh
+.venv/bin/python -m unittest discover -s tests -p 'test_*.py'
+```
+
+Without Django installed, those three tests are skipped; the other Python tests
+need only the standard library.
 
 Node 22 or later is recommended. Open <http://localhost:8000/checks.html> for
 automated checks using the real browser, service worker and Python interpreter.
 This tests worker communication, exception recovery, socket probes, link
 navigation, iframe refresh, query strings, HTTP statuses, owner reload and stale
 runtime handling. It reports versions and results on the page.
+
+Open <http://localhost:8000/django-checks.html> for WSGI and Django checks. These
+exercise binary bodies, cookies across redirects, repeated cookies, templates,
+SQLite writes, valid and rejected CSRF submissions, login, authenticated admin,
+admin model creation, static files, logout and database reset. These checks may
+take longer because they initialize fresh Django runtimes.
 
 Also perform these navigation checks in a fresh Chromium profile or incognito
 window with no existing service-worker registration:
@@ -79,20 +119,26 @@ Service-worker eviction does not require persisted runtime mappings.
 
 No custom isolation headers are required for these phases. If adding a Content
 Security Policy, permit the pinned jsDelivr runtime, its fetches and WebAssembly
-compilation. Offline use, hosting under a subpath and browsers other than Chromium
+compilation, plus PyPI and files.pythonhosted.org for Django package installation.
+Offline use, hosting under a subpath and browsers other than Chromium
 are unverified. No hosted deployment is included.
 
 ## Current limits
 
-- Only GET and HEAD are supported. POST and other methods return 405; WSGI,
-  request bodies, cookies, redirects and multipart uploads belong to Phase 3.
-- Python serves a tiny example with fixed routes, not a general HTTP server.
-- State exists only in worker memory. There is no database, persistence or media
-  storage yet. Closing/reloading the owner disposes of its state; stale runtime
+- The original Phase 2 example still supports only GET and HEAD. WSGI and Django
+  receive methods, headers, query strings and binary bodies through a buffered
+  bridge. Streaming responses and large uploads are not optimized or validated.
+- Cookies are held in a per-runtime jar, with expiry, path, deletion and Secure
+  handling. Non-HttpOnly cookies are mirrored for application JavaScript;
+  HttpOnly cookies stay in the launcher jar. This is not a native browser cookie
+  implementation: parent-domain cookies and cross-site SameSite behavior are
+  unsupported, and application JavaScript cookie writes do not update the jar.
+- SQLite exists only in worker memory. There is no persistence or media storage
+  yet. Closing/reloading the owner disposes of its state; stale runtime
   requests return 503. Browser history may restore previously rendered documents.
 - The same-origin iframe is a navigation boundary, not a security sandbox for
   untrusted applications. Use this proof of concept with trusted example code.
 - The cloned WordPress reference and generated artifacts are excluded by
-  `.gitignore`. The workspace did not have a root Git repository when implemented.
+  `.gitignore`.
 
 See [findings and verification](docs/findings.md) for decisions and observed limits.

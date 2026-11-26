@@ -1,0 +1,6 @@
+:root { color-scheme: light dark; font: 16px/1.6 system-ui, sans-serif; }
+main { max-width: 55rem; margin: auto; padding: 2rem; }
+a { color: light-dark(#00676b, #79dcdf); }
+input, button { font: inherit; padding: .5rem; }
+label { display: block; }
+li { margin-block: .4rem; }
