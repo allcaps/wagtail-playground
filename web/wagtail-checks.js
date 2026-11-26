@@ -47,8 +47,8 @@ try {
   }, 'Wagtail frontend');
   if (example === 'education') {
     project = new URL(playground.contentWindow.location.href).searchParams.get('project');
-    check(project && project !== projectName && playground.contentDocument.querySelector('#project-title').textContent === projectName,
-      'Saved project uses a stable ID and displays its name');
+    check(project && project !== projectName && playground.contentDocument.title.includes(projectName),
+      'Saved project uses a stable ID and names its browser tab');
   }
   const prefix = new URL(app.src).pathname.replace(/\/$/, '');
   const request = (...args) => playground.contentWindow.fetch(...args);
@@ -152,10 +152,10 @@ try {
   const resumedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
   const savedMediaPath = new URL(thumbnailURL).pathname.slice(prefix.length);
   const savedDocumentPath = new URL(documentURL).pathname.slice(prefix.length);
-  check(app.contentDocument.title.includes('Published from the browser'), 'Restart preview preserves published pages');
-  check((await request(resumedPrefix + savedMediaPath)).status === 200, 'Restart preview restores uploaded images and renditions');
+  check(app.contentDocument.title.includes('Published from the browser'), 'Restart server preserves published pages');
+  check((await request(resumedPrefix + savedMediaPath)).status === 200, 'Restart server restores uploaded images and renditions');
   const savedDocument = await request(resumedPrefix + savedDocumentPath);
-  check(savedDocument.status === 200 && (await savedDocument.text()) === 'Wagtail browser document', 'Restart preview restores uploaded documents');
+  check(savedDocument.status === 200 && (await savedDocument.text()) === 'Wagtail browser document', 'Restart server restores uploaded documents');
   playground.contentWindow.location.reload();
   app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
@@ -186,15 +186,33 @@ try {
   }, 'reopening saved project');
   check(app.contentDocument.title.includes('Published from the browser'), 'Closing and reopening the page preserves saved project data');
   const reopenedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
-  // This check owns a fresh project ID, so resetting cannot erase another project.
-  playground.contentWindow.confirm = () => true;
-  playground.contentDocument.querySelector('#reset').click();
+  if (example === 'education') {
+    // This suite owns a disposable project; use the actual list-view deletion.
+    playground.contentDocument.querySelector('#workspace > a').click();
+    const link = await waitFor(() => [...(playground.contentDocument?.querySelectorAll('#project-list a') || [])]
+      .find((item) => new URL(item.href).searchParams.get('project') === project), 'project list before deletion');
+    playground.contentWindow.confirm = () => true;
+    const remove = link.closest('li').querySelector('button');
+    remove.click();
+    await waitFor(() => !remove.isConnected, 'project deletion');
+    const catalog = new ProjectCatalog();
+    await catalog.open();
+    check(!(await catalog.list()).some((item) => item.id === project)
+      && !(await indexedDB.databases()).some((item) => item.name === `/saved-projects/educational-demoproject-v1/${project}`),
+      'Delete project removes its source, media, database and list entry');
+    project = (await catalog.create(projectName)).id;
+    catalog.db.close();
+    playground.src = `/?project=${project}`;
+  } else {
+    playground.contentWindow.confirm = () => true;
+    playground.contentDocument.querySelector('#reset').click();
+  }
   let restarted = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.getAttribute('src') && !new URL(frame.getAttribute('src'), location.origin).pathname.startsWith(`${reopenedPrefix}/`)
       && frame.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'reset to fresh Wagtail baseline');
-  check(restarted.contentDocument.title === baselineTitle, 'Reset project discards published edits and restores the baseline');
+  check(restarted.contentDocument.title === baselineTitle, 'A fresh project has the original baseline');
   const resetPrefix = new URL(restarted.src).pathname.replace(/\/$/, '');
   playground.contentWindow.location.reload();
   restarted = await waitFor(() => {
@@ -203,16 +221,16 @@ try {
     return src && !new URL(src, location.origin).pathname.startsWith(`${resetPrefix}/`)
       && frame.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'persisted reset after browser reload');
-  check(restarted.contentDocument.title === baselineTitle, 'Reset stays cleared after a browser reload');
+  check(restarted.contentDocument.title === baselineTitle, 'The fresh baseline survives a browser reload');
   if (example === 'education') {
-    check(playground.contentDocument.querySelector('#project-title').textContent === projectName,
-      'Reset keeps the project identity and display name');
+    check(playground.contentDocument.title.includes(projectName),
+      'The new project keeps its chosen display name');
   }
   const newPrefix = new URL(restarted.src).pathname.replace(/\/$/, '');
   const oldMedia = new URL(thumbnailURL).pathname.slice(prefix.length);
   const oldDocument = new URL(documentURL).pathname.slice(prefix.length);
-  check((await request(newPrefix + oldMedia)).status === 404, 'Reset project removes uploaded images and renditions');
-  check((await request(newPrefix + oldDocument)).status === 404, 'Reset project removes uploaded documents');
+  check((await request(newPrefix + oldMedia)).status === 404, 'Previous project images and renditions are unavailable');
+  check((await request(newPrefix + oldDocument)).status === 404, 'Previous project documents are unavailable');
   restarted.src = `${newPrefix}/admin/`;
   await waitFor(() => restarted.contentDocument?.querySelector('#id_username'), 'login required after restart');
   check(true, 'Login cookies are not restored with project data');

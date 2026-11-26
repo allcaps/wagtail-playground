@@ -1,7 +1,7 @@
 const DATABASE = 'wagtail-educational-projects';
 const STORAGE_PREFIX = '/saved-projects/educational-demoproject-v1/';
 
-// Metadata is separate from each project's IDBFS database, so reset keeps its name.
+// Project names and dates are separate from each project's IDBFS files.
 export class ProjectCatalog {
   async open() {
     this.db = await new Promise((resolve, reject) => {
@@ -65,6 +65,24 @@ export class ProjectCatalog {
       };
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error || new Error('Could not update the project list.'));
+    });
+  }
+
+  async delete(id, onBlocked = () => {}) {
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) throw new Error('This project has an invalid project ID.');
+    if (!navigator.locks) throw new Error('This browser does not support locking saved projects.');
+    const path = STORAGE_PREFIX + id;
+    await navigator.locks.request(path, { ifAvailable: true }, async (lock) => {
+      if (!lock) throw new Error('This project is open in another tab. Close it there before deleting it.');
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(path);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error || new Error('Could not delete the saved project files.'));
+        // Keep the lock until deletion actually finishes; a blocked IDB request
+        // cannot be cancelled and must not delete a newly reopened workspace.
+        request.onblocked = onBlocked;
+      });
+      await this.transaction('readwrite', (store) => store.delete(id));
     });
   }
 

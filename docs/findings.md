@@ -572,3 +572,35 @@ browser checks passed, along with the educational Wagtail publishing, upload,
 persistence and reset browser suite. The real VS Code save/reload and syntax-error
 recovery checks above were performed interactively; the separate VS Code test
 runner remains unexecuted in this sandbox.
+
+### Preview toolbar and project deletion
+
+The educational preview now fills its pane with a light background, a refresh
+icon before the address field, Go and Restart server controls. It omits the
+project heading, visible path label, success message and persistence paragraph.
+Loading/error messages remain visible. Runtime details stays collapsed below the
+preview. The static sign-in hint appears in the editor header. The address input
+and refresh icon retain accessible names.
+
+Restart server is the existing interpreter replacement action: it retains saved
+source, database and uploads, and loads saved Python code. Refresh only reloads
+the iframe and keeps the runtime/session. The educational preview's Reset project
+button was removed; the older proof-of-concept examples retain their reset flow.
+
+Delete project is available in the list view with confirmation. It takes the same
+exclusive Web Lock used by the Python worker, deletes the project's entire IDBFS
+database, then removes its catalog record. Active projects must be closed first.
+If an old database connection blocks deletion, the UI asks for it to be closed
+and keeps the lock until the pending deletion actually completes. It cannot
+report failure, release the lock, and later delete a newly reopened project.
+
+Real-browser catalog checks cover cancelled deletion, rejection of active
+projects, removal of source/media/database storage and metadata, prevention of
+rediscovery, preservation of another project with the same name, and blocked
+IndexedDB deletion. The embedded preview was checked in real VS Code: zero page
+margin/padding, a white background, no success status/heading/path label, and an
+iframe width equal to its viewport width.
+
+Validation: 24 Node checks, 17 Python checks, 22 real-browser catalog checks and
+27 educational Wagtail browser checks passed. The real VS Code preview also
+shows the Restart server label and the static header sign-in hint.

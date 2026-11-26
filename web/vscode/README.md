@@ -45,7 +45,7 @@ The explorer exposes the generated starter source, including `home/models.py`,
 templates, settings and static assets. Existing files can be edited and saved;
 creation, rename and deletion are not supported yet. Source saves persist to the
 same browser project storage as the database and uploads before VS Code receives
-success. Restart preview loads the saved source in a fresh interpreter. An import
+success. Restart server loads the saved source in a fresh interpreter. An import
 error leaves the source editable so you can fix it and restart again.
 
 Project names and the project lock are shared between the editor and launcher;

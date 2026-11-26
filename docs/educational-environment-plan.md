@@ -49,8 +49,9 @@ retain the existing Python, WSGI, Django and Wagtail examples as regression case
   restore saved work without overwriting edits or generated migrations.
 - Distinguish saving a file from applying code. Save acknowledges persisted source;
   Apply changes starts a fresh interpreter using that source and retained data.
-- Reset project confirms deletion of saved source, migrations, database and media,
-  then recreates the original tutorial starting point.
+- Delete project in the project list confirms removal of saved source, migrations,
+  database, media and project metadata. Creating a new project restores the tutorial
+  starting point. There is no educational preview reset action.
 - Keep one active owner/writer per project. Coordinate editor operations, commands,
   worker replacement and filesystem synchronization through that owner.
 
@@ -61,7 +62,7 @@ Already implemented and validated:
 - Pyodide in a dedicated worker, browser request interception and a WSGI bridge.
 - Wagtail frontend/admin, page publishing, image renditions and document uploads.
 - IndexedDB-backed database/media persistence per project, an exclusive project
-  lock, preview restart and confirmed reset.
+  lock, server restart and confirmed project deletion.
 - Iframe path navigation and runtime-local links that retain the current worker.
 
 Source editing, generated-file persistence, management-command controls and VS
@@ -167,7 +168,8 @@ Python application-server dependency for learners.
 Implemented: seed the source tree once into saved project storage, use it for
 Django startup, expose nested list/stat/read/write operations, and persist edits
 before acknowledging saves. Source remains editable if Django fails to import.
-The existing Restart preview loads saved code. Reset removes saved source too.
+The existing Restart server loads saved code. Delete project removes the saved
+source, database, media and list entry while holding the project lock.
 Create/rename/delete and moving ownership across worker transitions remain open.
 
 Extend the saved project to include editable source, generated migration files,
@@ -232,7 +234,7 @@ model imports reflect the latest changes. Coordinate this through the project
 owner and reuse its saved database/media. Persist source changes made by commands
 and notify the editor. Report unsupported interactive prompts instead of hanging.
 
-Initial database setup is automatic for a new/reset project. Later schema changes
+Initial database setup is automatic for a new project. Later schema changes
 are explicit learner actions: do not generate or apply migrations merely because
 a file was saved or Apply changes was clicked.
 
@@ -250,8 +252,8 @@ a file was saved or Apply changes was clicked.
 
 Make Apply changes the primary action for loading saved code into the preview,
 using the same worker replacement flow as management commands. It replaces
-Restart preview as the primary editing action; Reset project retains its separate
-destructive meaning.
+Restart server as the primary editing action. Delete project remains a separate
+destructive action in the project list.
 
 Pause preview requests during replacement and clearly report when the new preview
 is ready or has failed. Every apply uses a fresh Python interpreter, including for
@@ -269,8 +271,8 @@ runtime; preserving an authenticated session is not required initially.
 - After an explicit migration, applying model changes exposes the new body field.
 - Applying repeatedly uses current source and does not reuse stale Django models.
 - Fixing a syntax error and applying again recovers without a reset.
-- Reset restores the original source, migration set, database and empty media,
-  including after a subsequent browser reload.
+- Deleting a project removes its source, migrations, database, media and list
+  entry permanently. Creating a new project starts from the original baseline.
 
 ## Phase 7 Download project and complete the tutorial walkthrough
 
@@ -293,10 +295,10 @@ project with the documented compatible dependencies.
 - Export contains the learner's current source and can be migrated and checked
   outside the browser using ordinary Django/Wagtail tooling.
 - Automated browser/extension tests cover saves, generated files, commands,
-  apply/recovery, persistence, project isolation and reset.
+  apply/recovery, persistence, project isolation and deletion.
 - Validate the chosen deployment on HTTPS static hosting and record required
   headers and browser versions. Retain earlier example regressions.
-- Document extension installation, supported commands, persistence/reset behavior
+- Document extension installation, supported commands, persistence/deletion behavior
   and remaining browser limitations. Public extension publication or hosting
   changes are follow-up actions, not automatic side effects of implementation.
 

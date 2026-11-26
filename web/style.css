@@ -1,7 +1,8 @@
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.6; }
+:root { color-scheme: light; font-family: system-ui, sans-serif; line-height: 1.6; background: white; color: #222; }
 body { margin: 0; }
 main { max-width: 70rem; margin: auto; padding: 2rem; }
 h1 { line-height: 1.2; }
+#signin-help { font-size: .875rem; color: light-dark(#526565, #b2c1c1); }
 a { color: light-dark(#00676b, #79dcdf); }
 label { display: block; font-weight: 600; margin-top: 1rem; }
 textarea, pre { box-sizing: border-box; width: 100%; padding: 1rem; font: 1rem/1.5 monospace; }
@@ -15,7 +16,9 @@ button { font: inherit; padding: .5rem 1rem; margin-top: .75rem; cursor: pointer
 .project-controls input { flex: 1; min-width: 0; padding: .5rem; font: inherit; border: 1px solid #888; border-radius: .3rem; }
 .project-controls button { margin-top: 0; }
 #project-list { list-style: none; padding: 0; }
-#project-list li { padding-block: .75rem; border-bottom: 1px solid #888; }
+#project-list li { display: flex; align-items: center; gap: 1rem; padding-block: .75rem; border-bottom: 1px solid #888; }
+.project-info { flex: 1; min-width: 0; }
+#project-list button { margin: 0; }
 #project-list a { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .project-date { font-size: .875rem; }
 #projects-error { color: light-dark(#a71919, #ffa0a0); }
@@ -25,4 +28,19 @@ button { font: inherit; padding: .5rem 1rem; margin-top: .75rem; cursor: pointer
 iframe { width: 100%; min-height: 26rem; border: 1px solid #888; border-radius: .3rem; background: light-dark(white, #121212); }
 summary { cursor: pointer; margin-top: 1rem; }
 [hidden] { display: none; }
+.preview-page { height: 100vh; }
+.preview-page main { box-sizing: border-box; max-width: none; height: 100%; margin: 0; padding: 0; display: flex; flex-direction: column; }
+#workspace:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#workspace > a, #signin-help { margin: .25rem .5rem; }
+#status { margin: 0; padding: .5rem; }
+#status:empty { display: none; }
+#address-form { flex-shrink: 0; }
+#workspace .address-controls { margin: 0; padding: .35rem; align-items: center; border-bottom: 1px solid #ddd; }
+#workspace .address-controls button { padding: .35rem .5rem; }
+#workspace #refresh { display: inline-flex; align-items: center; justify-content: center; }
+#workspace #application { display: block; flex: 1; min-height: 0; border: 0; border-radius: 0; background: white; }
+#workspace #application[hidden] { display: none; }
+#workspace details { flex-shrink: 0; }
+#workspace summary { margin: .2rem .5rem; font-size: .75rem; color: #526565; }
+#workspace details pre { max-height: 35vh; overflow: auto; margin: 0; }
 @media (max-width: 600px) { main { padding: 1rem; } }

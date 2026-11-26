@@ -52,7 +52,7 @@ The webview uses `retainContextWhenHidden`. Switching to another file or hiding
 the panel retains its iframe, Python worker and source edits. Closing the
 preview disposes the worker and makes filesystem operations fail explicitly.
 **Wagtail: Show or Reconnect Preview** opens it again for the same project.
-Source, database and media persist; login cookies reset. Restart preview loads
+Source, database and media persist; login cookies reset. Restart server loads
 saved Python changes in a fresh interpreter. If Django cannot start, the source
 remains available for correction in VS Code.
 Clean editor buffers receive change notifications when a new runtime connects.

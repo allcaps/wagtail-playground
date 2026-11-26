@@ -9,7 +9,18 @@
     globalThis._VSCODE_FILE_ROOT = new URL('./vendor/out/', location.href).href;
   </script>
   <link rel="stylesheet" href="./vendor/out/vs/workbench/workbench.web.main.internal.css">
-  <style>html,body{height:100%;margin:0}header{box-sizing:border-box;height:2.5rem;padding:.5rem 1rem;font:.875rem/1.5 system-ui;background:#eef4f4;color:#222}header nav{display:flex;align-items:center;gap:.5rem;white-space:nowrap}header a{color:#00676b}#current-project{overflow:hidden;text-overflow:ellipsis}#workbench{height:calc(100% - 2.5rem)}#startup{padding:2rem;font:1rem/1.5 system-ui}</style>
+  <style>
+    html,body{height:100%;margin:0}
+    body{display:flex;flex-direction:column}
+    header{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.5rem;min-height:2.5rem;padding:.5rem 1rem;font:.875rem/1.5 system-ui;background:#eef4f4;color:#222}
+    header nav{display:flex;flex:1;min-width:0;align-items:center;gap:.5rem;white-space:nowrap}
+    header nav>:not(#current-project){flex-shrink:0}
+    header a{color:#00676b}
+    #current-project{overflow:hidden;text-overflow:ellipsis}
+    .signin-help{margin:0;font-size:.75rem;color:#526565}
+    #workbench{flex:1;min-height:0}
+    #startup{padding:2rem;font:1rem/1.5 system-ui}
+  </style>
 </head>
 <body>
   <header>
@@ -20,6 +31,7 @@
       <span aria-hidden="true">/</span>
       <span id="current-project" aria-current="page"></span>
     </nav>
+    <p class="signin-help">Sign in to <code>/admin/</code> with <code>admin</code> / <code>changeme</code></p>
   </header>
   <div id="workbench"><p id="startup" role="status">Loading the Wagtail editor…</p></div>
 </body>

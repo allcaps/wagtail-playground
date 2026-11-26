@@ -35,7 +35,31 @@ async function showProjects() {
     date.textContent = project.lastOpened
       ? `Last opened ${new Date(project.lastOpened).toLocaleString()}`
       : `Created ${new Date(project.createdAt).toLocaleString()}`;
-    item.append(link, date);
+    const details = document.createElement('div');
+    details.className = 'project-info';
+    details.append(link, date);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Delete project';
+    remove.setAttribute('aria-label', `Delete project ${project.name}`);
+    remove.addEventListener('click', async () => {
+      if (!confirm(`Delete “${project.name}”? All source files, uploads and database content will be permanently removed from this browser.`)) return;
+      remove.disabled = true;
+      remove.textContent = 'Deleting…';
+      error.textContent = '';
+      try {
+        await catalog.delete(project.id, () => {
+          error.textContent = 'Close other tabs using this project to finish deleting it.';
+        });
+        error.textContent = '';
+        await showProjects();
+      } catch (failure) {
+        error.textContent = failure.message;
+        remove.disabled = false;
+        remove.textContent = 'Delete project';
+      }
+    });
+    item.append(details, remove);
     projectList.append(item);
   }
 }
@@ -46,7 +70,7 @@ try {
     const project = await catalog.remember(projectID);
     document.querySelector('#projects').hidden = true;
     document.querySelector('#workspace').hidden = false;
-    document.querySelector('#project-title').textContent = project.name;
+    document.body.classList.add('preview-page');
     history.replaceState(null, '', projectURL(project.id, requestedPath));
     const { launchProject } = await import('/launcher.js');
     const editor = incoming.searchParams.has('editorSession') ? {

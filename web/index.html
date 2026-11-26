@@ -21,21 +21,22 @@
     <ul id="project-list"></ul>
     <p>Projects are saved in this browser. Use the same browser and address to return to them.</p>
   </section>
-  <section id="workspace" aria-labelledby="project-title" hidden>
+  <section id="workspace" aria-label="Wagtail preview" hidden>
     <a href="/">Projects</a>
-    <h1 id="project-title">Wagtail project</h1>
+    <p id="signin-help">Sign in to <code>/admin/</code> with <code>admin</code> / <code>changeme</code></p>
     <p id="status" role="status">Loading Python…</p>
-    <p><button id="refresh" disabled>Refresh preview</button> <button id="restart" disabled>Restart preview</button> <button id="reset" disabled>Reset project</button> <a id="open-editor" hidden>Open editor (prototype)</a> <a id="direct" hidden>Open this application path in a new tab</a></p>
     <form id="address-form" aria-label="Application navigation">
-      <label for="address">Application path</label>
       <div class="address-controls">
-        <input id="address" type="text" value="/" placeholder="/admin/" aria-describedby="address-error" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+        <button id="refresh" type="button" aria-label="Refresh preview" title="Refresh preview" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 5M20 12l-4-4"/></svg></button>
+        <input id="address" type="text" value="/" placeholder="/admin/" aria-label="Application path" aria-describedby="address-error" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
         <button id="go" disabled>Go</button>
+        <button id="restart" type="button" disabled>Restart server</button>
       </div>
       <p id="address-error" role="alert"></p>
     </form>
+    <a id="open-editor" hidden>Open editor (prototype)</a>
+    <a id="direct" hidden>Open this application path in a new tab</a>
     <iframe id="application" title="Wagtail preview" hidden></iframe>
-    <p>Source files, pages and uploads are saved in this browser. Restart preview keeps them and loads saved code; Reset project deletes them. Sign in again after restarting.</p>
     <details><summary>Runtime details</summary><pre id="diagnostics">Waiting for Python.</pre></details>
   </section>
 </main>

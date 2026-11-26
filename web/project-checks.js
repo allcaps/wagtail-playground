@@ -22,6 +22,9 @@ try {
   let rejected = false;
   try { await catalog.remember('../other'); } catch { rejected = true; }
   check(rejected, 'Invalid project IDs are rejected');
+  rejected = false;
+  try { await catalog.delete('../other'); } catch { rejected = true; }
+  check(rejected, 'Deletion rejects invalid project IDs');
 
   const name = `Lesson ✨ <img src=x onerror=alert(1)> ${crypto.randomUUID()}`;
   const first = await catalog.create(` ${name} `);
@@ -76,6 +79,66 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 100));
   check(chooser.querySelector('#projects-error').textContent.includes('Enter a project name') && !chooser.querySelector('#create').disabled,
     'Invalid creation shows an error and allows retry');
+
+  const storagePath = `/saved-projects/educational-demoproject-v1/${first.id}`;
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(storagePath, 21);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore('FILE_DATA');
+      for (const path of ['source/home/models.py', 'media/image.png', 'db.sqlite3']) store.put({ contents: new Uint8Array([65]) }, path);
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+  let release;
+  let locked;
+  const acquired = new Promise((resolve) => { locked = resolve; });
+  const holding = navigator.locks.request(storagePath, async () => {
+    locked();
+    await new Promise((resolve) => { release = resolve; });
+  });
+  await acquired;
+  try {
+    rejected = false;
+    try { await catalog.delete(first.id); } catch (error) { rejected = error.message.includes('open in another tab'); }
+    check(rejected && (await catalog.list()).some((project) => project.id === first.id), 'Open projects cannot be deleted and keep their metadata');
+  } finally { release(); await holding; }
+
+  const remove = link.closest('li').querySelector('button');
+  playground.contentWindow.confirm = () => false;
+  remove.click();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  check(remove.isConnected && (await indexedDB.databases()).some((database) => database.name === storagePath), 'Cancelling deletion retains the project and all saved files');
+  playground.contentWindow.confirm = () => true;
+  remove.click();
+  const deletionDeadline = Date.now() + 15000;
+  while (remove.isConnected) {
+    if (Date.now() > deletionDeadline) throw new Error('Project deletion did not finish.');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  check(!(await catalog.list()).some((project) => project.id === first.id)
+    && !(await indexedDB.databases()).some((database) => database.name === storagePath), 'Delete project removes its metadata and source/media/database storage');
+  await catalog.discoverSavedProjects();
+  check(!(await catalog.list()).some((project) => project.id === first.id), 'Deleted projects are not rediscovered from storage');
+  check((await catalog.list()).some((project) => project.id === second.id), 'Deleting one project preserves another project with the same name');
+
+  const blockedProject = await catalog.create('Blocked database deletion');
+  const blockedPath = `/saved-projects/educational-demoproject-v1/${blockedProject.id}`;
+  const openDatabase = await new Promise((resolve, reject) => {
+    const request = indexedDB.open(blockedPath);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  let notifyBlocked;
+  const blocked = new Promise((resolve) => { notifyBlocked = resolve; });
+  const deleting = catalog.delete(blockedProject.id, notifyBlocked);
+  await blocked;
+  try {
+    const lockAvailable = await navigator.locks.request(blockedPath, { ifAvailable: true }, (lock) => Boolean(lock));
+    check(!lockAvailable && (await catalog.list()).some((project) => project.id === blockedProject.id),
+      'Blocked database deletion retains the lock and project entry until completion');
+  } finally { openDatabase.close(); await deleting; }
+  check(!(await catalog.list()).some((project) => project.id === blockedProject.id), 'Blocked deletion finishes after the database connection closes');
   catalog.db.close();
   reopened.db.close();
 } catch (error) {

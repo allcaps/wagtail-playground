@@ -58,15 +58,16 @@ administrator account are initialized in the browser. Sign in with
 [Extend the HomePage model](https://docs.wagtail.org/en/stable/getting_started/tutorial.html#extend-the-homepage-model).
 `HomePage(Page)` has no additional fields yet.
 
-- **All projects** returns to the saved project list. Selecting a project opens
+- **Projects** returns to the saved project list. Selecting a project opens
   it in a fresh Python interpreter with its saved database and uploads.
-- **Refresh preview** reloads the iframe while retaining the current interpreter
+- The **refresh icon** reloads the iframe while retaining the current interpreter
   and login session.
-- **Restart preview** starts a fresh interpreter and retains the saved data.
-- **Reset project** asks before deleting that project's pages and uploads and
-  restoring the starter database. Its name and list entry remain.
+- **Restart server** starts a fresh interpreter and retains the saved data.
+- **Delete project** in the project list asks before removing all saved source,
+  uploads, database content and the list entry. Close the project first; deletion
+  refuses to remove a project that is open in another tab.
 
-Use **Application path** above the iframe to navigate to `/admin/`, `/search/`,
+Use the address field above the iframe to navigate to `/admin/`, `/search/`,
 or another project path. Query strings and fragments are supported. Internal
 links, including Wagtail's **Live** link, stay in the preview. External links,
 downloads and explicit Ctrl/Cmd-clicks retain their normal behavior.
@@ -123,7 +124,7 @@ Browser checks use the real service worker and Pyodide:
   legacy discovery, concurrent access and the chooser without starting Python.
 - <http://playground.localhost:8000/wagtail-checks.html> checks named creation, publishing,
   images/renditions, documents, navigation, persistence, reopening from the list
-  and reset. Each run creates its own project.
+  and deletion. Each run creates its own project.
 
 The original proof-of-concept launcher is retained at `/poc.html` for regression
 checks and is not linked from the educational interface. Its existing demosite

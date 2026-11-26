@@ -95,7 +95,7 @@ async function handle(message) {
   }
   if (message.type === 'http') {
     if (resetting) throw new Error('Project is resetting.');
-    if (projectFiles && !applicationReady) throw new Error('Wagtail could not start. Fix the source files and restart the preview.');
+    if (projectFiles && !applicationReady) throw new Error('Wagtail could not start. Fix the source files and restart the server.');
     pyodide.globals.set('request_json', JSON.stringify(message.request));
     try {
       return JSON.parse(pyodide.runPython(applicationReady

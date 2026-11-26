@@ -6,6 +6,7 @@ export async function launchProject(selectedProject, catalog, editor = null) {
   let editorAncestors;
   if (editor) {
     document.querySelector('#workspace > a').hidden = true;
+    document.querySelector('#signin-help').hidden = true;
     editorAncestors = Array.from(location.ancestorOrigins || []);
     if (editorAncestors[0] !== editor.origin || !editorAncestors.every((origin) => {
       try { return new URL(origin).origin === origin && /^https?:/.test(origin); } catch { return false; }
@@ -20,7 +21,6 @@ export async function launchProject(selectedProject, catalog, editor = null) {
   const addressError = document.querySelector('#address-error');
   const go = document.querySelector('#go');
   const restart = document.querySelector('#restart');
-  const reset = document.querySelector('#reset');
   const openEditor = document.querySelector('#open-editor');
   const incoming = new URL(location.href);
   const project = selectedProject.id;
@@ -68,21 +68,6 @@ export async function launchProject(selectedProject, catalog, editor = null) {
       location.assign(openEditor.href);
     } catch (error) {
       status.textContent = error.message;
-    }
-  });
-  reset.addEventListener('click', async () => {
-    if (!confirm('Delete this project’s saved source files, pages and uploads and start over?')) return;
-    reset.disabled = true;
-    restart.disabled = true;
-    try {
-      await runtime.request('reset-project', {}, 30000);
-      runtime.close();
-      cookies.clear();
-      location.assign(restartURL);
-    } catch (error) {
-      status.textContent = error.message;
-      reset.disabled = false;
-      restart.disabled = false;
     }
   });
   window.addEventListener('pagehide', () => {
@@ -206,11 +191,10 @@ export async function launchProject(selectedProject, catalog, editor = null) {
     }, 300000);
     await catalog.markOpened(project);
     restart.disabled = false;
-    reset.disabled = false;
     document.title = `${selectedProject.name} · Wagtail Playground`;
     diagnostics.textContent = JSON.stringify({ ...info, ...applicationInfo }, null, 2);
     if (applicationInfo.startupError) {
-      status.textContent = 'Wagtail could not start. Fix the source files in VS Code, then restart the preview. See Runtime details for the error.';
+      status.textContent = 'Wagtail could not start. Fix the source files in VS Code, then restart the server. See Runtime details for the error.';
       connectEditorBridge(runtime, project, editor, runtimeId);
       return;
     }
@@ -251,7 +235,7 @@ export async function launchProject(selectedProject, catalog, editor = null) {
     refresh.disabled = false;
     address.disabled = false;
     go.disabled = false;
-    status.textContent = 'Ready · Sign in to Wagtail with admin / changeme.';
+    status.textContent = '';
     connectEditorBridge(runtime, project, editor, runtimeId);
     if (!editor) {
       try {
@@ -271,6 +255,5 @@ export async function launchProject(selectedProject, catalog, editor = null) {
     status.textContent = `Could not start playground: ${error.message}`;
     diagnostics.textContent += '\nReload to retry.';
     restart.disabled = true;
-    reset.disabled = true;
   }
 }
