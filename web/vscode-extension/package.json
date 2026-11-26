@@ -1,7 +1,7 @@
 {
   "name": "wagtail-playground-proof",
-  "displayName": "Wagtail Playground Connection Proof",
-  "description": "Browser-only VS Code and Wagtail integration prototype.",
+  "displayName": "Wagtail Playground",
+  "description": "Edit the saved Wagtail project in a browser-only workspace.",
   "publisher": "wagtail-playground",
   "version": "0.1.0",
   "engines": { "vscode": "^1.95.0" },

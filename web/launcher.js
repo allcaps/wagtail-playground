@@ -71,7 +71,7 @@ export async function launchProject(selectedProject, catalog, editor = null) {
     }
   });
   reset.addEventListener('click', async () => {
-    if (!confirm('Delete this project’s saved pages and uploads and start over?')) return;
+    if (!confirm('Delete this project’s saved source files, pages and uploads and start over?')) return;
     reset.disabled = true;
     restart.disabled = true;
     try {
@@ -209,6 +209,11 @@ export async function launchProject(selectedProject, catalog, editor = null) {
     reset.disabled = false;
     document.title = `${selectedProject.name} · Wagtail Playground`;
     diagnostics.textContent = JSON.stringify({ ...info, ...applicationInfo }, null, 2);
+    if (applicationInfo.startupError) {
+      status.textContent = 'Wagtail could not start. Fix the source files in VS Code, then restart the preview. See Runtime details for the error.';
+      connectEditorBridge(runtime, project, editor, runtimeId);
+      return;
+    }
     status.textContent = 'Python ready. Activating request interception…';
     const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     const serviceWorker = registration.installing || registration.waiting || registration.active;

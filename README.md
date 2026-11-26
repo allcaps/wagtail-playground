@@ -6,12 +6,14 @@ Pyodide worker; no local Python application server or remote container is needed
 
 See the [educational environment implementation plan](docs/educational-environment-plan.md)
 for progress toward source editing in VS Code for the Web and Django management
-commands. Source editing and persistence are not implemented yet.
+commands. Existing project files can be edited and saved across reloads;
+management commands and the full development loop are still in progress.
 
 The [same-site static editor](web/vscode/README.md) runs real VS Code beside the
 Wagtail preview and shares the launcher's saved database, uploads and project
-lock. It currently exposes a temporary worker-backed proof file; full source
-editing follows in later phases.
+lock. Its filesystem provider exposes the generated starter source and persists
+edits before acknowledging saves. Creating, renaming and deleting files follow
+in later steps.
 
 ## Run locally
 

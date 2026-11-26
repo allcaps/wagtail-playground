@@ -20,11 +20,11 @@ export function connectEditorBridge(runtime, project, config, runtimeId) {
     try {
       if (runtime.closed) throw new Error('The Python runtime has stopped. Reconnect the preview.');
       if (!['info', 'list', 'stat', 'read', 'write'].includes(message.operation)) {
-        throw new Error('Unsupported editor proof operation.');
+        throw new Error('Unsupported project file operation.');
       }
       const result = message.operation === 'info'
         ? { runtimeId, project, crossOriginIsolated, origin: location.origin }
-        : await runtime.request('editor-proof', {
+        : await runtime.request('project-files', {
           operation: message.operation, path: message.path, content: message.content,
         });
       reply({ type: 'response', id: message.id, result });

@@ -6,7 +6,7 @@ from wagtail_bootstrap import initialize as initialize_wagtail, prepare_storage_
 
 def initialize(config):
     # Keep the generated learner tree separate from browser-only modules.
-    source = Path(config["directory"]) / "source"
+    source = Path(config.get("sourceDirectory") or Path(config["directory"]) / "source")
     sys.path.insert(0, str(source))
     return initialize_wagtail({
         **config,

@@ -25,8 +25,8 @@ findings and blockers in `docs/findings.md`, including browser and package versi
 | 0 | Browser runtime and saved database/media | Complete |
 | 1 | Fresh default tutorial starter | Complete |
 | 2 | VS Code web integration proof | Complete (local static host) |
-| 3 | Saved source workspace and runtime lifecycle | Not started |
-| 4 | VS Code editing connected to the workspace | Not started |
+| 3 | Saved source workspace and runtime lifecycle | In progress (source persistence) |
+| 4 | VS Code editing connected to the workspace | In progress (browse/edit existing files) |
 | 5 | Django management commands | Not started |
 | 6 | Apply changes and recover from errors | Not started |
 | 7 | Download project and complete the tutorial walkthrough | Not started |
@@ -163,6 +163,12 @@ Python application-server dependency for learners.
   replace VS Code with Monaco or introduce a remote development container.
 
 ## Phase 3 Saved source workspace and runtime lifecycle
+
+Implemented: seed the source tree once into saved project storage, use it for
+Django startup, expose nested list/stat/read/write operations, and persist edits
+before acknowledging saves. Source remains editable if Django fails to import.
+The existing Restart preview loads saved code. Reset removes saved source too.
+Create/rename/delete and moving ownership across worker transitions remain open.
 
 Extend the saved project to include editable source, generated migration files,
 database and media. Keep runtime dependencies and browser configuration outside

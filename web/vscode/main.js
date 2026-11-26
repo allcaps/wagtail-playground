@@ -54,7 +54,7 @@ export const ready = (async () => {
   commands = api.commands;
   const url = new URL('/', location.origin);
   url.searchParams.set('project', project);
-  return await commands.executeCommand('wagtail.connect', { url: url.href, openWorkspace: false, showProof: true });
+  return await commands.executeCommand('wagtail.connect', { url: url.href, openWorkspace: false, showSource: true });
 })();
 
 ready.catch((error) => {

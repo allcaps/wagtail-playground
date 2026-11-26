@@ -1,10 +1,11 @@
-# Wagtail Playground VS Code connection proof
+# Wagtail Playground VS Code extension
 
-This Phase 2 prototype runs a real VS Code web extension and Wagtail side by side.
-It exposes two files through a `FileSystemProvider`: a read-only `README.md` and
-an editable `proof.txt`. Saves reach the live Python worker through the webview
-and browser-owned runtime. These are temporary connection-proof files, separate
-from the learner's `demoproject` source. Full source persistence is Phase 3.
+The browser extension runs VS Code and Wagtail side by side. Its
+`FileSystemProvider` exposes the generated starter source, including nested
+folders, templates and settings. Existing files are editable. Saves reach the
+live Python worker and wait for browser storage to finish. Source is seeded
+once and restored on reopening; a newer baseline never overwrites learner edits.
+Creating, renaming and deleting files are not supported yet.
 
 For the verified shared-storage layout, use the
 [same-site static editor](../vscode/README.md). It serves VS Code from the same
@@ -38,7 +39,7 @@ The extension itself has no runtime dependencies or build step.
 3. Enter a test URL such as `http://localhost:8000/?project=editor-proof`.
 4. VS Code opens a `wagtail-playground://editor-proof/` workspace. The first
    folder opening reloads its extension host. Wait for Wagtail startup.
-5. Edit `proof.txt` and save. Use **Wagtail: Verify Editor Connection** to edit,
+5. Edit `home/models.py` or `home/templates/home/home_page.html` and save. Use **Wagtail: Verify Editor Connection** to edit,
    save and reread the file through VS Code's document and filesystem APIs.
 
 The Wagtail preview opens in the second editor group. Sign in with
@@ -48,12 +49,14 @@ and isolation status in the Wagtail Playground output channel.
 ## Lifecycle and saved data
 
 The webview uses `retainContextWhenHidden`. Switching to another file or hiding
-the panel retains its iframe, Python worker and proof-file edits. Closing the
+the panel retains its iframe, Python worker and source edits. Closing the
 preview disposes the worker and makes filesystem operations fail explicitly.
 **Wagtail: Show or Reconnect Preview** opens it again for the same project.
-Database/media persist; login cookies and the temporary proof files reset.
+Source, database and media persist; login cookies reset. Restart preview loads
+saved Python changes in a fresh interpreter. If Django cannot start, the source
+remains available for correction in VS Code.
 Clean editor buffers receive change notifications when a new runtime connects.
-Save pending edits before closing or reconnecting the proof workspace.
+Save pending edits before closing or reconnecting the workspace.
 
 The embedded storage partition can differ from the standalone launcher's, even
 with the same origin and project ID. In the tested localhost topology, publishing
@@ -82,8 +85,11 @@ The owner validates the configured origin against its immediate ancestor. Every
 bridge message checks the channel, project, session, event source and origin.
 The webview pins the VS Code wrapper's message source after authenticating its
 origin/session; VS Code intentionally replaces `window.parent` in webview content.
-Only proof-file operations and runtime information are exposed. This bridge
-does not accept arbitrary Python code or filesystem paths.
+Only source-file list/stat/read/write operations and runtime information are
+exposed. Paths are confined to the selected source tree; traversal, symbolic
+links and special files are rejected. Packages, browser bootstrap modules,
+database and media are outside the editable workspace. This bridge does not
+accept arbitrary Python code.
 
 The official `vscode.dev` sideload route is available through **Developer: Install
 Extension from Location…** with the extension directory URL and the required

@@ -6,11 +6,12 @@ const project = `editor-check-${crypto.randomUUID()}`;
 const pending = new Map();
 const lines = [];
 let failures = 0;
+let nextReady;
 const ready = new Promise((resolve) => {
   window.addEventListener('message', ({ data, source, origin }) => {
     if (source !== frame.contentWindow || origin !== location.origin || data?.channel !== channel
         || data.session !== session || data.project !== project) return;
-    if (data.type === 'ready') resolve(data);
+    if (data.type === 'ready') { resolve(data); nextReady?.(data); }
     if (data.type === 'response') {
       const request = pending.get(data.id);
       if (!request) return;
@@ -50,14 +51,15 @@ try {
   clearTimeout(timeout);
   const info = await request('info');
   check(info.project === project && info.runtimeId === handshake.runtimeId, 'Editor handshake identifies the correct live project runtime');
-  check((await request('list', '/')).includes('proof.txt'), 'Editor lists files owned by the Python worker');
-  const bytes = Array.from(new TextEncoder().encode('Saved through the editor bridge ✨\n'));
-  await request('write', '/proof.txt', bytes);
-  check(JSON.stringify(await request('read', '/proof.txt')) === JSON.stringify(bytes), 'Worker filesystem round-trips an editor save with Unicode');
-  check((await request('stat', '/proof.txt')).size === bytes.length, 'Worker file metadata reflects saved bytes');
+  check((await request('list', '/')).some((entry) => entry.name === 'home' && entry.directory), 'Editor lists files owned by the Python worker');
+  const original = await request('read', '/home/models.py');
+  const bytes = [...original, ...new TextEncoder().encode('\n# Saved through the editor bridge ✨\n')];
+  await request('write', '/home/models.py', bytes);
+  check(JSON.stringify(await request('read', '/home/models.py')) === JSON.stringify(bytes), 'Worker filesystem round-trips an editor save with Unicode');
+  check((await request('stat', '/home/models.py')).size === bytes.length, 'Worker file metadata reflects saved bytes');
   let denied = false;
   try { await request('write', '/../application/source/home/models.py', bytes); } catch { denied = true; }
-  check(denied, 'Prototype edits cannot escape the proof workspace');
+  check(denied, 'Editor paths cannot escape the source workspace');
   denied = false;
   try { await request('execute', '/', bytes); } catch { denied = true; }
   check(denied, 'Bridge does not expose arbitrary Python execution');
@@ -73,6 +75,15 @@ try {
     'Editor responses use the actual ancestor allowlist instead of SAMEORIGIN');
   application.contentWindow.location.reload();
   check((await request('info')).runtimeId === info.runtimeId, 'Preview reload retains the interpreter and editor connection');
+  const reopened = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Reopening project timed out.')), 360000);
+    nextReady = (data) => { clearTimeout(timer); resolve(data); };
+  });
+  frame.contentWindow.location.reload();
+  const newRuntime = await reopened;
+  check(newRuntime.runtimeId !== info.runtimeId, 'Reopening starts a fresh Python interpreter');
+  check(JSON.stringify(await request('read', '/home/models.py')) === JSON.stringify(bytes), 'Source edits survive reopening the project');
+  await request('write', '/home/models.py', original);
 } catch (error) {
   check(false, error.stack || error.message);
 } finally {

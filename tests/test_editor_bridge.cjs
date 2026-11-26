@@ -17,7 +17,7 @@ function editorBridge() {
   context.connectEditorBridge(runtime, 'lesson', config, 'education-runtime');
   const event = { source: parent, origin: config.origin, data: {
     channel: 'wagtail-editor-proof-v1', project: 'lesson', session: config.session,
-    type: 'request', id: 'one', operation: 'read', path: '/proof.txt',
+    type: 'request', id: 'one', operation: 'read', path: '/home/models.py',
   } };
   return { context, runtime, window, handlers, replies, operations, event };
 }
@@ -27,8 +27,8 @@ test('editor handshake and replies target only the configured parent origin', as
   assert.equal(replies[0].origin, 'https://editor.test');
   assert.equal(replies[0].message.type, 'ready');
   await handlers.message(event);
-  assert.equal(operations[0].type, 'editor-proof');
-  assert.equal(operations[0].payload.path, '/proof.txt');
+  assert.equal(operations[0].type, 'project-files');
+  assert.equal(operations[0].payload.path, '/home/models.py');
   assert.equal(replies.at(-1).message.id, 'one');
   assert.equal(replies.at(-1).message.result[0], 65);
 });

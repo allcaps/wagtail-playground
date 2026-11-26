@@ -30,7 +30,16 @@ class PlaygroundConnection {
         if (!request) return;
         clearTimeout(request.timer);
         this.pending.delete(message.id);
-        if (message.error) request.reject(new Error(message.error));
+        if (message.error) {
+          const code = message.error.split(':', 1)[0];
+          const factory = {
+            FileNotFound: vscode.FileSystemError.FileNotFound,
+            FileIsADirectory: vscode.FileSystemError.FileIsADirectory,
+            FileNotADirectory: vscode.FileSystemError.FileNotADirectory,
+            NoPermissions: vscode.FileSystemError.NoPermissions,
+          }[code];
+          request.reject(factory ? factory(message.error) : new Error(message.error));
+        }
         else request.resolve(message.result);
       }
     });
@@ -112,7 +121,7 @@ frame.src = url.href;
   }
 }
 
-class ProofFileSystem {
+class ProjectFileSystem {
   constructor(getConnection) {
     this.getConnection = getConnection;
     this.changes = new vscode.EventEmitter();
@@ -132,29 +141,24 @@ class ProofFileSystem {
     if ((uri.path === '/' || !uri.path) && /^[a-zA-Z0-9_-]{1,80}$/.test(uri.authority)) {
       return { type: vscode.FileType.Directory, ctime: 0, mtime: 0, size: 0 };
     }
-    this.connection(uri);
-    if (!['/README.md', '/proof.txt'].includes(uri.path)) throw vscode.FileSystemError.FileNotFound(uri);
     const stat = await this.connection(uri).request('stat', uri.path);
-    return { ...stat, type: vscode.FileType.File,
-      permissions: uri.path === '/README.md' ? vscode.FilePermission.Readonly : undefined };
+    return { ...stat, type: stat.directory ? vscode.FileType.Directory : vscode.FileType.File };
   }
   async readDirectory(uri) {
-    if (uri.path !== '/' && uri.path !== '') throw vscode.FileSystemError.FileNotADirectory(uri);
-    return (await this.connection(uri).request('list', '/')).map((name) => [name, vscode.FileType.File]);
+    const entries = await this.connection(uri).request('list', uri.path);
+    return entries.map(({ name, directory }) => [name, directory ? vscode.FileType.Directory : vscode.FileType.File]);
   }
   async readFile(uri) {
-    if (!['/README.md', '/proof.txt'].includes(uri.path)) throw vscode.FileSystemError.FileNotFound(uri);
     return new Uint8Array(await this.connection(uri).request('read', uri.path));
   }
   async writeFile(uri, content, options) {
-    if (uri.path !== '/proof.txt') throw vscode.FileSystemError.NoPermissions('Only proof.txt is editable in this prototype.');
     if (!options.overwrite) throw vscode.FileSystemError.FileExists(uri);
     await this.connection(uri).request('write', uri.path, Array.from(content));
     this.changes.fire([{ type: vscode.FileChangeType.Changed, uri }]);
   }
-  createDirectory() { throw vscode.FileSystemError.NoPermissions('This prototype exposes two fixed files.'); }
-  delete() { throw vscode.FileSystemError.NoPermissions('This prototype exposes two fixed files.'); }
-  rename() { throw vscode.FileSystemError.NoPermissions('This prototype exposes two fixed files.'); }
+  createDirectory() { throw vscode.FileSystemError.NoPermissions('Creating files and folders is not supported yet.'); }
+  delete() { throw vscode.FileSystemError.NoPermissions('Deleting project files is not supported yet.'); }
+  rename() { throw vscode.FileSystemError.NoPermissions('Renaming project files is not supported yet.'); }
   dispose() { this.changes.dispose(); }
 }
 
@@ -172,14 +176,17 @@ function parseProjectURL(value) {
 exports.activate = function activate(context) {
   const output = vscode.window.createOutputChannel('Wagtail Playground');
   let connection;
-  const provider = new ProofFileSystem(() => connection);
+  const provider = new ProjectFileSystem(() => connection);
   context.subscriptions.push(output, provider, vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true }));
 
   function attach(config) {
     if (connection && !connection.disposed) connection.panel.dispose();
     connection = new PlaygroundConnection(config, output, () => {
-      // Clean editor buffers must reread these temporary files after reconnect.
-      provider.changes.fire(['/', '/proof.txt', '/README.md'].map((path) => ({
+      // Refresh the explorer and clean open buffers after reconnect.
+      const paths = ['/', ...vscode.workspace.textDocuments
+        .filter((document) => document.uri.scheme === SCHEME && document.uri.authority === config.project)
+        .map((document) => document.uri.path)];
+      provider.changes.fire(paths.map((path) => ({
         type: vscode.FileChangeType.Changed,
         uri: vscode.Uri.from({ scheme: SCHEME, authority: config.project, path }),
       })));
@@ -189,7 +196,7 @@ exports.activate = function activate(context) {
 
   context.subscriptions.push(vscode.commands.registerCommand('wagtail.connect', async (options) => {
     const value = options?.url || await vscode.window.showInputBox({
-      prompt: 'Paste a Playground test project URL. Embedded storage may be separate from the standalone launcher.',
+      prompt: 'Paste a Playground project URL.',
       placeHolder: 'http://playground.localhost:8000/?project=your-project-id',
       ignoreFocusOut: true,
     });
@@ -200,8 +207,8 @@ exports.activate = function activate(context) {
       if (!connection || connection.failed || connection.disposed
           || connection.config.origin !== config.origin || connection.config.project !== config.project) attach(config);
       const info = await connection.request('info');
-      if (options.showProof) {
-        const uri = vscode.Uri.from({ scheme: SCHEME, authority: config.project, path: '/proof.txt' });
+      if (options.showSource) {
+        const uri = vscode.Uri.from({ scheme: SCHEME, authority: config.project, path: '/home/models.py' });
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri), vscode.ViewColumn.One);
         connection.panel.reveal(vscode.ViewColumn.Two, true);
       }
@@ -225,19 +232,19 @@ exports.activate = function activate(context) {
   }));
   context.subscriptions.push(vscode.commands.registerCommand('wagtail.verifyConnection', async () => {
     if (!connection) throw new Error('Connect to a Playground project first.');
-    const uri = vscode.Uri.from({ scheme: SCHEME, authority: connection.config.project, path: '/proof.txt' });
+    const uri = vscode.Uri.from({ scheme: SCHEME, authority: connection.config.project, path: '/home/models.py' });
     const document = await vscode.workspace.openTextDocument(uri);
     await vscode.window.showTextDocument(document, vscode.ViewColumn.One);
     connection.panel.reveal(vscode.ViewColumn.Two, true);
-    const marker = `Saved from VS Code at ${new Date().toISOString()}\n`;
+    const marker = `# Saved from VS Code at ${new Date().toISOString()}\n`;
     const edit = new vscode.WorkspaceEdit();
     edit.insert(uri, new vscode.Position(document.lineCount, 0), marker);
-    if (!await vscode.workspace.applyEdit(edit) || !await document.save()) throw new Error('VS Code could not save the proof file.');
+    if (!await vscode.workspace.applyEdit(edit) || !await document.save()) throw new Error('VS Code could not save the project file.');
     const saved = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-    if (!saved.includes(marker.trim())) throw new Error('The worker did not return the saved contents.');
+    if (!saved.includes(marker.trim())) throw new Error('The worker did not return the saved source contents.');
     const info = await connection.request('info');
-    output.appendLine(`PASS VS Code opened, edited, saved and reread proof.txt in runtime ${info.runtimeId}`);
-    vscode.window.showInformationMessage('Editor connection verified: the Python worker returned your saved edit.');
+    output.appendLine(`PASS VS Code opened, edited, saved and reread home/models.py in runtime ${info.runtimeId}`);
+    vscode.window.showInformationMessage('Editor connection verified: the Python worker returned your saved source edit.');
     return { ...info, saved };
   }));
 
@@ -245,7 +252,7 @@ exports.activate = function activate(context) {
   if (config && vscode.workspace.workspaceFolders?.some((folder) => folder.uri.scheme === SCHEME && folder.uri.authority === config.project)) {
     attach(config);
     connection.ready.then(async () => {
-      const uri = vscode.Uri.from({ scheme: SCHEME, authority: config.project, path: '/proof.txt' });
+      const uri = vscode.Uri.from({ scheme: SCHEME, authority: config.project, path: '/home/models.py' });
       await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri), vscode.ViewColumn.One);
       connection.panel.reveal(vscode.ViewColumn.Two, true);
     }).catch((error) => output.appendLine(error.message));

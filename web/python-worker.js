@@ -1,4 +1,5 @@
 import { ProjectStorage } from '/project-storage.js';
+import { ProjectFiles } from '/project-files.js';
 
 // Pin the runtime. Only application manifests opt into third-party packages.
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/';
@@ -7,6 +8,7 @@ let output = [];
 let queue = Promise.resolve();
 let applicationReady = false;
 let storage;
+let projectFiles;
 let resetting = false;
 
 async function handle(message) {
@@ -63,14 +65,26 @@ async function handle(message) {
       pyodide.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
       pyodide.FS.writeFile(path, await response.text());
     }
+    if (manifest.entrypoint === 'education_bootstrap' && storage) {
+      projectFiles = new ProjectFiles(pyodide.FS, `${storage.path}/source`, () => storage.synchronize());
+      await projectFiles.seed(`${directory}/source`);
+    }
     const bridge = await fetch('/wsgi_bridge.py');
     if (!bridge.ok) throw new Error('Could not load WSGI bridge.');
     pyodide.runPython(await bridge.text());
     pyodide.globals.set('config_json', JSON.stringify({
       directory, entrypoint: manifest.entrypoint, prefix: message.prefix, origin: message.origin,
       dataDirectory: storage?.path,
+      sourceDirectory: projectFiles?.root,
     }));
-    const info = JSON.parse(pyodide.runPython('initialize_application(config_json)'));
+    let info;
+    try {
+      info = JSON.parse(pyodide.runPython('initialize_application(config_json)'));
+    } catch (error) {
+      // Keep source available so a learner can fix an import or syntax error.
+      if (!projectFiles) throw error;
+      return { startupError: error.message, storage: { project: message.project, directory: storage.path } };
+    }
     if (storage) {
       pyodide.runPython('checkpoint_application()');
       await storage.synchronize();
@@ -81,6 +95,7 @@ async function handle(message) {
   }
   if (message.type === 'http') {
     if (resetting) throw new Error('Project is resetting.');
+    if (projectFiles && !applicationReady) throw new Error('Wagtail could not start. Fix the source files and restart the preview.');
     pyodide.globals.set('request_json', JSON.stringify(message.request));
     try {
       return JSON.parse(pyodide.runPython(applicationReady
@@ -94,43 +109,19 @@ async function handle(message) {
   }
   if (message.type === 'save-project') {
     if (storage) {
-      pyodide.runPython('checkpoint_application()');
+      if (applicationReady) pyodide.runPython('checkpoint_application()');
       await storage.synchronize();
     }
     return null;
   }
-  if (message.type === 'editor-proof') {
-    if (!applicationReady || resetting) throw new Error('The project is not ready for the editor.');
-    const root = '/editor-proof';
-    if (!pyodide.FS.analyzePath(root).exists) {
-      pyodide.FS.mkdir(root);
-      pyodide.FS.writeFile(`${root}/proof.txt`, 'Edit this file in VS Code, then save it.\nThe file lives in the running Python worker.\n');
-      pyodide.FS.writeFile(`${root}/README.md`, '# VS Code connection proof\n\nThis is a small temporary workspace, separate from your Wagtail source.\nSaving proof.txt writes to the live Python worker. Reopening the preview retains\nyour database and uploads, but resets these proof files. Full saved source follows\nin the next implementation phases.\n');
-    }
-    if (message.operation === 'list' && message.path === '/') return ['README.md', 'proof.txt'];
-    if (!['/', '/README.md', '/proof.txt'].includes(message.path)) throw new Error('FileNotFound');
-    const filename = root + (message.path === '/' ? '' : message.path);
-    if (message.operation === 'stat') {
-      const stat = pyodide.FS.stat(filename);
-      return { directory: message.path === '/', size: stat.size, ctime: +stat.ctime, mtime: +stat.mtime };
-    }
-    if (message.path === '/') throw new Error('FileIsADirectory');
-    if (message.operation === 'write') {
-      if (message.path !== '/proof.txt') throw new Error('NoPermissions');
-      if (!Array.isArray(message.content) || message.content.length > 100000
-          || !message.content.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)) {
-        throw new Error('The proof file must contain at most 100 KB.');
-      }
-      pyodide.FS.writeFile(filename, new Uint8Array(message.content));
-      return null;
-    }
-    if (message.operation === 'read') return Array.from(pyodide.FS.readFile(filename));
-    throw new Error('Unsupported editor proof operation.');
+  if (message.type === 'project-files') {
+    if (!projectFiles || resetting) throw new Error('The project is not ready for the editor.');
+    return projectFiles.request(message.operation, message.path, message.content);
   }
   if (message.type === 'reset-project') {
     if (!storage) throw new Error('This example has no saved project.');
     resetting = true;
-    pyodide.runPython('checkpoint_application()');
+    if (applicationReady) pyodide.runPython('checkpoint_application()');
     await storage.clear();
     return null;
   }

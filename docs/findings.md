@@ -537,3 +537,38 @@ References: [Pyodide workers](https://pyodide.org/en/stable/usage/webworker.html
 [cookie header restrictions](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie).
 For Django integration, see [WSGI deployment](https://docs.djangoproject.com/en/6.1/howto/deployment/wsgi/)
 and [static files](https://docs.djangoproject.com/en/6.1/ref/contrib/staticfiles/).
+
+### Saved source editing in VS Code
+
+The filesystem provider now exposes the generated starter's source tree instead
+of the temporary proof files. It supports nested listing, metadata, reads and
+editing existing files. Creation, rename and deletion remain future work.
+The worker seeds `/saved-projects/<namespace>/<project>/source` once from the
+packaged starter and uses that directory for Python imports. Existing source is
+never merged with a newer baseline. Every acknowledged save has completed IDBFS
+synchronization under the project's existing Web Lock.
+
+The provider confines paths to this source tree. It rejects traversal and
+symbolic links, hides bytecode/cache files, and keeps database, uploads, runtime
+packages and browser bootstrap modules outside the editable workspace. Reset
+project now explicitly includes source files in its confirmation.
+
+Verified in the same local VS Code 1.148.0 / Chromium 158 setup: browse the starter
+folders, edit/save `home/models.py` and `home/templates/home/home_page.html`, and
+restore both edits after a full editor reload. The editor bridge browser checks
+also verify Unicode saves and source persistence across interpreter replacement.
+A saved Python syntax error was tested through a reload: Django reported its
+startup failure while the source remained editable. Correcting it in VS Code
+and using Restart preview restored a working Wagtail frontend without reset.
+
+Saving Python changes does not reload existing Django models. Restart preview
+uses a fresh interpreter and the saved source/data; management commands and a
+coordinated Apply changes action remain later work. Source access during startup
+failure is supported after the runtime dependencies and workspace have loaded;
+package/network failures before that point still require retrying startup.
+
+Validation: all 24 Node checks and 17 Python checks passed. All 11 editor bridge
+browser checks passed, along with the educational Wagtail publishing, upload,
+persistence and reset browser suite. The real VS Code save/reload and syntax-error
+recovery checks above were performed interactively; the separate VS Code test
+runner remains unexecuted in this sandbox.

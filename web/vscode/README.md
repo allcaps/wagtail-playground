@@ -33,7 +33,7 @@ python3 serve.py --editor
 Open <http://playground.localhost:8000/> in Chromium. Creating or selecting a
 project opens `/vscode/?project=<project-id>` directly, without starting an extra
 Python worker in the project list. VS Code connects to that project automatically.
-**All projects** above the editor returns to the project list.
+**Projects** above the editor returns to the project list.
 
 The preview owner remains available at `/?project=<project-id>` for direct preview
 and runtime checks. Its iframe requests `/app/<runtime-id>/…`. Stable project IDs
@@ -41,10 +41,15 @@ reopen saved work; temporary runtime IDs identify a particular interpreter.
 From a standalone preview, **Open editor (prototype)** saves completed work,
 closes its worker and navigates to `/vscode/` in the same tab.
 
-The prototype still exposes temporary `proof.txt` and `README.md` files. Full
-learner source persistence and integration are later phases. Database/media and
-project names are shared between this editor and launcher, and the project lock
-prevents opening the same project concurrently in another tab.
+The explorer exposes the generated starter source, including `home/models.py`,
+templates, settings and static assets. Existing files can be edited and saved;
+creation, rename and deletion are not supported yet. Source saves persist to the
+same browser project storage as the database and uploads before VS Code receives
+success. Restart preview loads the saved source in a fresh interpreter. An import
+error leaves the source editable so you can fix it and restart again.
+
+Project names and the project lock are shared between the editor and launcher;
+the lock prevents opening the same project concurrently in another tab.
 
 Use the same hostname consistently. `localhost:8000` and
 `playground.localhost:8000` are different origins: existing projects on the former
@@ -96,7 +101,7 @@ by the build command.
 
 The local browser checks verified launcher-to-editor and editor-to-launcher
 continuity of project names, published page titles and uploaded documents; saving
-the proof file in real VS Code; cross-origin isolation; same-site ancestor URLs;
+project source files in real VS Code; cross-origin isolation; same-site ancestor URLs;
 and refusing a second standalone tab while the editor held the project lock.
 The static editor was loaded entirely from port 8000.
 
