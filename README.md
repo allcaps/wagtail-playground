@@ -54,8 +54,10 @@ two cookies before a redirect. The buffered WSGI bridge is framework-agnostic;
 Django configuration and bootstrapping stay inside the example project.
 
 SQLite and sessions live in worker memory. Application refresh retains them;
-reloading or closing the launcher resets them. Persistence and media storage
-remain work for Phase 5; the storage investigation is recorded in the findings.
+reloading or closing the launcher discards them. **Restart demo** returns the
+selected example to its initial page in a fresh runtime. Every launch starts
+from the packaged baseline. Database changes and future uploads are intentionally
+session-only; cross-launch persistence is outside the planned scope.
 
 ## Checks
 
@@ -134,11 +136,18 @@ are unverified. No hosted deployment is included.
   implementation: parent-domain cookies and cross-site SameSite behavior are
   unsupported, and application JavaScript cookie writes do not update the jar.
 - SQLite exists only in worker memory. There is no persistence or media storage
-  yet. Closing/reloading the owner disposes of its state; stale runtime
+  yet. Durable application storage is outside scope; media uploads in Phase 5
+  will use the same disposable filesystem. Closing/reloading the owner disposes of its state; stale runtime
   requests return 503. Browser history may restore previously rendered documents.
 - The same-origin iframe is a navigation boundary, not a security sandbox for
   untrusted applications. Use this proof of concept with trusted example code.
 - The cloned WordPress reference and generated artifacts are excluded by
   `.gitignore`.
+
+Runtime-scoped cookie mirrors are session cookies and are deleted on restart or
+normal page disposal. Page lifecycle cleanup is best effort if the browser crashes.
+Restoring a launcher from browser history starts a new runtime. Downloaded files
+may remain in the browser's HTTP cache, and service-worker registration remains;
+neither stores the demo database or uploaded media.
 
 See [findings and verification](docs/findings.md) for decisions and observed limits.

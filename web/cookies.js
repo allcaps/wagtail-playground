@@ -37,7 +37,8 @@ export class RuntimeCookies {
       if (!cookie.httpOnly) {
         let serialized = `${cookie.name}=${cookie.value}; Path=${cookie.path}; SameSite=Lax`;
         if (cookie.secure) serialized += '; Secure';
-        if (Number.isFinite(cookie.expires)) serialized += `; Expires=${new Date(cookie.expires).toUTCString()}`;
+        // Native mirrors are session cookies; server expiry stays in this jar.
+        if (cookie.expires <= Date.now()) serialized += '; Max-Age=0';
         document.cookie = serialized;
       }
     }
@@ -51,5 +52,14 @@ export class RuntimeCookies {
         && (url.pathname === cookie.path || url.pathname.startsWith(cookie.path.endsWith('/') ? cookie.path : `${cookie.path}/`)))
       .sort((a, b) => b.path.length - a.path.length)
       .map((cookie) => `${cookie.name}=${cookie.value}`).join('; ');
+  }
+
+  clear() {
+    for (const cookie of this.cookies.values()) {
+      if (!cookie.httpOnly) {
+        document.cookie = `${cookie.name}=; Path=${cookie.path}; Max-Age=0${cookie.secure ? '; Secure' : ''}`;
+      }
+    }
+    this.cookies.clear();
   }
 }

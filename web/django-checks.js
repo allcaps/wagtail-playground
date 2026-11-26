@@ -90,13 +90,23 @@ try {
   await waitFor(() => app.contentDocument?.querySelector('#id_username'), 'logged-out account navigation');
   check(true, 'Logout deletes the session and protected pages require login again');
 
-  playground.contentWindow.location.href = '/?example=django';
+  const csrfMirror = app.contentDocument.cookie.split(';').map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith('csrftoken='));
+  playground.contentDocument.querySelector('#restart').click();
   const restarted = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.getAttribute('src') && !frame.getAttribute('src').startsWith(prefix)
       && frame.contentDocument?.querySelector('#django-ready') && frame;
-  }, 'fresh Django database');
-  check(restarted.contentDocument.querySelector('#notes').textContent.includes('No notes yet'), 'New launcher starts with fresh database state');
+  }, 'restart demo with fresh Django database');
+  check(restarted.contentDocument.querySelector('#notes').textContent.includes('No notes yet'), 'Restart demo restores the initial database state');
+  const oldPage = document.createElement('iframe');
+  oldPage.title = 'Disposed runtime cookie check';
+  const loaded = new Promise((resolve) => oldPage.addEventListener('load', resolve, { once: true }));
+  oldPage.src = `${prefix}/`;
+  document.querySelector('main').append(oldPage);
+  await loaded;
+  check(csrfMirror && !oldPage.contentDocument.cookie.split(';').some((cookie) => cookie.trim() === csrfMirror), 'Restart removes the previous runtime cookie mirror');
+  oldPage.remove();
 } catch (error) {
   check(false, error.stack || error.message);
 } finally {

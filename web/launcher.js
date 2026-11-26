@@ -27,11 +27,27 @@ ownerURL.searchParams.set('path', path);
 if (example !== 'http') ownerURL.searchParams.set('example', example);
 history.replaceState(null, '', ownerURL);
 const runtime = new PythonRuntime();
+const restartURL = new URL('/', location.origin);
+if (example !== 'http') restartURL.searchParams.set('example', example);
+
+document.querySelector('#restart').addEventListener('click', () => {
+  runtime.close();
+  cookies.clear();
+  location.assign(restartURL);
+});
+window.addEventListener('pagehide', () => {
+  runtime.close();
+  cookies.clear();
+});
+window.addEventListener('pageshow', (event) => {
+  // A history-restored launcher must not reuse a disposed worker or old iframe.
+  if (event.persisted) location.replace(restartURL);
+});
 
 // Listen before registering the SW; each request carries a one-use reply port.
 navigator.serviceWorker?.addEventListener('message', async ({ data, ports }) => {
   if (data?.type === 'identify-runtime' && ports[0]) {
-    ports[0].postMessage({ runtimeId });
+    ports[0].postMessage({ runtimeId: runtime.closed ? null : runtimeId });
     ports[0].close();
     return;
   }
@@ -116,6 +132,8 @@ try {
         clearTimeout(timer);
         resolve();
       }, { once: true });
+      // Hard reload can bypass an already active SW without activating it again.
+      registration.active.postMessage({ type: 'claim-clients' });
     });
   }
   frame.src = prefix + path;

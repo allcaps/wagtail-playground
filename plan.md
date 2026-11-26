@@ -68,7 +68,7 @@ Perform detailed discovery within the phase that needs it:
 
 1. Phases 1 and 2: runtime bootstrapping, worker communication, browser navigation, request interception and worker lifetime in the reference implementations.
 2. Phase 3: translation between browser requests/responses and WSGI, including cookies, redirects, headers and binary bodies.
-3. Phase 4: Pyodide package loading, Django dependency compatibility, SQLite initialisation, migrations, static assets, authentication and persistence.
+3. Phase 4: Pyodide package loading, Django dependency compatibility, SQLite initialisation, migrations, static assets, authentication and session-only state.
 4. Phase 5: Wagtail dependency compatibility, particularly compiled extensions, demo administrator creation, multipart uploads and media processing.
 5. Within each phase: how to package and serve its example on static hosting, building dependencies ahead of time where necessary.
 
@@ -150,7 +150,7 @@ Progressively verify:
 
 Acceptance checks include submitting a CSRF-protected form, rejecting an invalid CSRF token, logging in, navigating to another authenticated page, logging out and using Django admin. Serve the example's static assets through the browser request mechanism.
 
-Investigate database and media persistence during this phase. Distinguish the runtime's virtual filesystem from storage that survives runtime restarts, and document the chosen persistence mechanism and its limitations.
+Keep the database and sessions in the runtime's in-memory filesystem. Application navigation and iframe refresh must retain them while the launcher stays open. Reloading, closing or restarting the launcher discards changes and starts from the packaged baseline. Do not save application state to IndexedDB, localStorage or other durable browser storage.
 
 The Playground runtime should remain framework-agnostic.
 
@@ -166,14 +166,15 @@ Acceptance checks:
 
 - View the frontend, log into the admin, edit a page and publish it; confirm the published result on the frontend.
 - Upload an image and a document, serve both back to the browser and generate an image rendition.
-- Before completing this phase, demonstrate that database changes and uploaded media survive a full launcher reload and runtime restart.
-- Provide an explicit reset action that clears persisted demo state and restores the initial demo.
+- Verify that database changes and uploaded media remain available during application navigation and iframe refresh.
+- Verify that a full launcher reload or restart discards changes, sessions and uploaded media and restores the packaged baseline.
+- Provide an explicit restart action that starts a fresh runtime and returns to the initial demo page.
 
 ### Working approach
 
 Keep each phase independently runnable and testable. Retain the example applications as regression tests and demonstrations of the underlying technology.
 
-Start with disposable in-memory state. Document that restarting the runtime clears this state until persistence is implemented. Refreshing only the application iframe should retain state while the owning launcher and runtime remain alive.
+Use disposable in-memory state throughout. Every launch starts from the packaged baseline. Refreshing only the application iframe retains state while the owning launcher and runtime remain alive. Clean up runtime-scoped cookie mirrors when the launcher leaves the page. Browser caching of downloaded code and service-worker registration is separate from application data and may remain.
 
 Document findings, limitations and architectural decisions as we progress.
 

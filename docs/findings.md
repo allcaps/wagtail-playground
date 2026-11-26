@@ -54,7 +54,9 @@ service worker and through the static host's `/app/*` fallback on a first visit.
 Service-worker installation uses `skipWaiting()` and activation uses
 `clients.claim()` so first visits do not require a manual refresh. The launcher
 waits for a newly installed worker to activate and take control before loading
-its iframe. Only `/app/` requests are intercepted;
+its iframe. Hard reload can bypass an already active worker, so an uncontrolled
+launcher asks that worker to claim clients again before loading the application.
+Only `/app/` requests are intercepted;
 launcher assets, Python sources and CDN files cannot recurse through Python.
 
 Serve at the origin root on localhost or HTTPS. No shared-memory features or
@@ -140,19 +142,30 @@ The Django database is a file in Pyodide's default MEMFS. It survives applicatio
 navigation while its owner worker lives, and disappears on owner restart. Media
 storage is not implemented in Phase 4.
 
-The chosen direction for Phase 5 is an IDBFS mount backed by IndexedDB, restoring
-before migrations and flushing completed writes with `FS.syncfs`. Mounting alone
-does not persist writes. The database should be closed or checkpointed before a
-snapshot is flushed; media needs the same persistence boundary. Independent tabs
-must not write a shared SQLite snapshot without coordination. Stable storage
-identity, explicit reset and restart acceptance checks belong with that work.
-This phase deliberately keeps disposable state while documenting those limits.
+The chosen behavior is session-only state for demonstrations and PR previews.
+Every launch restores the packaged baseline; edits, sessions and future media
+uploads exist only in MEMFS. Do not mount IDBFS or add durable application storage.
+Application iframe refresh retains the live runtime. Launcher reload, close or
+**Restart demo** disposes of it. Restart returns to the selected example's initial
+page. A launcher restored from the browser's back/forward cache starts fresh.
+
+The launcher clears its cookie jar and deletes native cookie mirrors on restart
+or `pagehide`. Mirrors are session cookies even when the virtual server cookie
+has a longer expiry; that expiry is honored only within the runtime jar. Cleanup
+cannot be guaranteed after a browser crash. HTTP caching of code and the retained
+service-worker registration are separate from application state; neither stores
+the database or uploaded media. Cross-refresh persistence is not needed for the
+current use cases and has been removed from Phase 5.
 See [Pyodide's filesystem documentation](https://pyodide.org/en/0.29.3/usage/file-system.html).
 
 ## Phase 4 verification
 
-- Eight Node tests cover service-worker routing/body forwarding and cookie expiry,
+- Eleven Node tests cover service-worker routing/body forwarding and cookie expiry,
   HttpOnly visibility, repeated headers, host/path scoping, deletion and Secure.
+  They also verify that cookie mirrors remain session-only and disposal deletes
+  mirrors and clears credentials. The browser check page exercises **Restart demo**
+  and checks removal of the previous runtime's CSRF cookie mirror.
+  A regression test checks reclaiming clients after a hard reload.
 - Ten Python tests pass with the existing Django environment, including real
   migrations, CSRF rejection, database writes, login, session-backed navigation,
   admin, logout and static assets through WSGI. Standard-library bridge tests
@@ -163,8 +176,16 @@ See [Pyodide's filesystem documentation](https://pyodide.org/en/0.29.3/usage/fil
   note save and redirect, persisted note within the runtime, login, authenticated
   account and admin, static CSS, logout and subsequent anonymous redirect. The
   harness supplied local sources as fixtures; it did not exercise service-worker
-  navigation. Full browser transport verification is pending until the localhost
-  server is available again. `/django-checks.html` contains the full checks.
+  navigation.
+- Full localhost validation passed in Chrome 158 with the live static server:
+  all 13 checks in `/checks.html` and all 16 checks in `/django-checks.html`.
+  Real browser forms exercised note creation, login/logout and admin model saves.
+  Restart restored the initial database and removed the previous CSRF cookie mirror.
+- A fresh browser context opened a direct protected Django URL, bootstrapped the
+  runtime and redirected to login. A separate check logged in, saved a note and
+  hard-reloaded the launcher: it started successfully, the note was discarded
+  and the protected page required login again. Browser testing exposed and fixed
+  the active-worker control issue on hard reload; both suites passed again.
 - Wagtail, HTTPS hosting and other browsers remain unverified.
 
 References: [Pyodide workers](https://pyodide.org/en/stable/usage/webworker.html),

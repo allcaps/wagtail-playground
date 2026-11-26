@@ -37,6 +37,26 @@ test('launcher assets and foreign origins are never intercepted', () => {
   assert.equal(dispatch('/app/id/', { url: 'https://cdn.example/app/id/' }), undefined);
 });
 
+test('active workers can reclaim clients after a hard reload', async () => {
+  const handlers = {};
+  let claims = 0;
+  vm.runInNewContext(readFileSync('web/sw.js', 'utf8'), {
+    self: {
+      addEventListener: (name, handler) => { handlers[name] = handler; },
+      clients: { claim: async () => { claims++; } },
+    },
+  });
+  let completion;
+  handlers.message({
+    data: { type: 'claim-clients' },
+    waitUntil: (promise) => { completion = promise; },
+  });
+  await completion;
+  assert.equal(claims, 1);
+  handlers.message({ data: { type: 'unrelated' } });
+  assert.equal(claims, 1);
+});
+
 test('direct top-level navigation gets launcher instead of orphan Python response', async () => {
   const response = await serviceWorker()('/app/id/nested/', { mode: 'navigate', destination: 'document' });
   assert.equal(await response.text(), 'Static file: /index.html');

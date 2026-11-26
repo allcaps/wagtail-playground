@@ -46,3 +46,30 @@ test('foreign domains are rejected and root paths are scoped to the runtime', ()
   assert.equal(cookies.header('http://localhost/app/test/'), 'local=yes');
   assert.equal(cookies.header('http://localhost/'), '');
 });
+
+test('native mirrors stay session-only while the jar honors server expiry', () => {
+  const { cookies, document } = jar();
+  cookies.remember([
+    ['Set-Cookie', 'csrftoken=token; Path=/app/test/; Max-Age=3600'],
+  ], 'http://localhost/app/test/');
+  assert.equal(cookies.header('http://localhost/app/test/'), 'csrftoken=token');
+  assert.doesNotMatch(document.cookie, /Expires|Max-Age/i);
+  cookies.remember([
+    ['Set-Cookie', 'csrftoken=; Path=/app/test/; Max-Age=0'],
+  ], 'http://localhost/app/test/');
+  assert.equal(cookies.header('http://localhost/app/test/'), '');
+  assert.match(document.cookie, /Max-Age=0/);
+});
+
+test('disposing a jar clears credentials and removes only its native mirrors', () => {
+  const { cookies, document } = jar();
+  cookies.remember([
+    ['Set-Cookie', 'csrftoken=token; Path=/app/test/; Secure'],
+    ['Set-Cookie', 'sessionid=secret; Path=/app/test/; HttpOnly'],
+  ], 'https://localhost/app/test/');
+  cookies.clear();
+  assert.equal(cookies.header('https://localhost/app/test/'), '');
+  assert.equal(document.cookie, 'csrftoken=; Path=/app/test/; Max-Age=0; Secure');
+  cookies.clear();
+  assert.equal(cookies.cookies.size, 0);
+});
