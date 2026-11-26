@@ -47,11 +47,15 @@ try {
     return frame?.contentDocument?.querySelector('#request-count') && frame;
   }, 'launcher boot and nested application');
   check(app.contentDocument.querySelector('#request-path').textContent === '/nested/page/?from=checks', 'Launcher bootstraps nested path and query');
+  const launcher = playground.contentDocument;
+  const address = launcher.querySelector('#address');
+  check(address.value === '/nested/page/?from=checks' && !address.disabled, 'Address bar shows the application path without a runtime prefix');
   const firstURL = app.contentWindow.location.href;
   let counter = Number(app.contentDocument.querySelector('#request-count').textContent);
   app.contentDocument.querySelector('nav a').click();
   await waitFor(() => app.contentDocument?.querySelector('#request-path')?.textContent === '/', 'ordinary link navigation');
   check(Number(app.contentDocument.querySelector('#request-count').textContent) === counter + 1, 'Ordinary link preserves Python state');
+  check(address.value === '/', 'Address bar follows ordinary links');
   counter++;
   playground.contentDocument.querySelector('#refresh').click();
   await waitFor(() => Number(app.contentDocument?.querySelector('#request-count')?.textContent) > counter, 'iframe refresh');
@@ -70,12 +74,42 @@ try {
   const recovered = await request(`${prefix}/`);
   check(recovered.status === 200, 'HTTP handling recovers after Python error');
 
+  const beforeNavigation = Number(app.contentDocument.querySelector('#request-count').textContent);
+  address.value = 'nested/page/?address=1#request-count';
+  address.dispatchEvent(new playground.contentWindow.Event('input', { bubbles: true }));
+  launcher.querySelector('#address-form').requestSubmit();
+  await waitFor(() => address.value === '/nested/page/?address=1#request-count', 'address bar navigation');
+  check(app.contentWindow.location.href === new URL(`${prefix}/nested/page/?address=1#request-count`, location.origin).href
+    && Number(app.contentDocument.querySelector('#request-count').textContent) > beforeNavigation, 'Entering a path navigates the live runtime with query and fragment');
+  const beforeHash = app.contentDocument.querySelector('#request-count').textContent;
+  app.contentWindow.location.hash = '#request-path';
+  await waitFor(() => address.value.endsWith('#request-path'), 'fragment synchronization');
+  check(app.contentDocument.querySelector('#request-count').textContent === beforeHash
+    && new URL(playground.contentWindow.location.href).searchParams.get('path') === address.value
+    && launcher.querySelector('#direct').href.endsWith('#request-path'), 'Fragment changes synchronize the address and launcher links without a Python request');
+  const validURL = app.contentWindow.location.href;
+  let rejected = true;
+  for (const invalid of ['https://example.com/', '//example.com/', '/../../outside/', '/%2e%2e/%2e%2e/outside/']) {
+    address.value = invalid;
+    address.dispatchEvent(new playground.contentWindow.Event('input', { bubbles: true }));
+    launcher.querySelector('#address-form').requestSubmit();
+    rejected = rejected && address.validity.customError && !!launcher.querySelector('#address-error').textContent
+      && app.contentWindow.location.href === validURL;
+  }
+  check(rejected, 'External URLs and escaping paths are rejected without navigating');
+  address.value = '';
+  address.dispatchEvent(new playground.contentWindow.Event('input', { bubbles: true }));
+  launcher.querySelector('#address-form').requestSubmit();
+  await waitFor(() => address.value === '/' && app.contentDocument?.querySelector('#request-path')?.textContent === '/', 'empty address opens home');
+  check(!address.validity.customError && !launcher.querySelector('#address-error').textContent, 'An empty address opens home and clears validation');
+
   // Reload the owner document, not merely the application iframe.
   playground.contentWindow.location.reload();
   const restarted = await waitFor(() => {
     const candidate = playground.contentDocument?.querySelector('#application');
     const url = candidate?.getAttribute('src');
-    return url && !url.startsWith(prefix) && candidate.contentDocument?.querySelector('#request-count') && candidate;
+    return url && !new URL(url, location.origin).pathname.startsWith(`${prefix}/`)
+      && candidate.contentDocument?.querySelector('#request-count') && candidate;
   }, 'owner restart');
   check(restarted.contentDocument.querySelector('#request-count').textContent === '1', 'Owner reload creates fresh disposable Python state');
   const stale = await request(`${prefix}/`);

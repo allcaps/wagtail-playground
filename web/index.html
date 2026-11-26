@@ -11,6 +11,14 @@
   <p id="status" role="status">Loading Python…</p>
   <p>Navigate inside the frame. The launcher keeps its Python worker alive.</p>
   <p><button id="refresh" disabled>Refresh application</button> <button id="restart">Restart demo</button> <a id="direct" hidden>Open this application path in a new tab</a></p>
+  <form id="address-form" aria-label="Application navigation">
+    <label for="address">Application path</label>
+    <div class="address-controls">
+      <input id="address" type="text" value="/" placeholder="/admin/" aria-describedby="address-error" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+      <button id="go" disabled>Go</button>
+    </div>
+    <p id="address-error" role="alert"></p>
+  </form>
   <iframe id="application" title="Python application" hidden></iframe>
   <details><summary>Runtime and socket findings</summary><pre id="diagnostics">Waiting for Python.</pre></details>
   <p>Changes last while this launcher stays open. Restart the demo to discard changes and return to the initial state.</p>

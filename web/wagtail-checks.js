@@ -47,8 +47,13 @@ try {
   const css = await request(`${prefix}/static/wagtailadmin/css/core.css`);
   check(css.status === 200 && css.headers.get('content-type').includes('text/css'), 'Installed Wagtail admin assets');
 
-  app.src = `${prefix}/admin/pages/`;
+  const address = playground.contentDocument.querySelector('#address');
+  address.value = '/admin/pages/';
+  address.dispatchEvent(new playground.contentWindow.Event('input', { bubbles: true }));
+  playground.contentDocument.querySelector('#address-form').requestSubmit();
   const edit = await waitFor(() => app.contentDocument?.querySelector('a[href*="/pages/"][href$="/edit/"]'), 'page explorer');
+  const editURL = edit.href;
+  check(app.contentDocument.title.includes('Wagtail') && !app.contentDocument.querySelector('#id_password'), 'Address bar navigation preserves the Wagtail login session');
   edit.click();
   await waitFor(() => app.contentDocument?.querySelector('#page-edit-form'), 'page editor');
   const editor = app.contentDocument.querySelector('#page-edit-form');
@@ -58,6 +63,20 @@ try {
   const published = await request(`${prefix}/`);
   const publishedHTML = await published.text();
   check(published.status === 200 && new DOMParser().parseFromString(publishedHTML, 'text/html').title.includes('Published from the browser'), 'Page editing and publishing update the live frontend');
+
+  app.src = editURL;
+  await waitFor(() => app.contentDocument?.querySelector('#page-edit-form'), 'published page editor');
+  await waitFor(() => app.contentDocument.readyState === 'complete', 'editor load and iframe navigation handlers');
+  const live = [...app.contentDocument.querySelectorAll('a.page-status-tag')]
+    .find((link) => link.textContent.trim() === 'Live' && !link.classList.contains('w-hidden'));
+  live.click();
+  await waitFor(() => app.contentDocument?.title.includes('Published from the browser') && address.value === '/', 'Live link inside the application iframe');
+  check(new URL(playground.contentWindow.location.href).searchParams.get('runtime') === prefix.split('/')[2], 'Live link opens the frontend in the existing iframe and runtime');
+  address.value = new URL(editURL).pathname.slice(prefix.length);
+  address.dispatchEvent(new playground.contentWindow.Event('input', { bubbles: true }));
+  playground.contentDocument.querySelector('#address-form').requestSubmit();
+  await waitFor(() => app.contentDocument?.querySelector('#page-edit-form'), 'return to editor after viewing live page');
+  check(app.contentDocument.querySelector('[name=title]').value === 'Published from the browser', 'Live navigation preserves the login session and published page');
 
   app.src = `${prefix}/admin/images/add/`;
   await waitFor(() => app.contentDocument?.querySelector('#w-editor-form input[type=file]'), 'image upload form');

@@ -8,6 +8,11 @@ textarea, pre { box-sizing: border-box; width: 100%; padding: 1rem; font: 1rem/1
 textarea { border: 1px solid #888; border-radius: .3rem; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; background: light-dark(#eef4f4, #1c2b2d); }
 button { font: inherit; padding: .5rem 1rem; margin-top: .75rem; cursor: pointer; }
+.address-controls { display: flex; gap: .5rem; margin-block: .5rem; }
+.address-controls input { flex: 1; min-width: 0; padding: .5rem; font: 1rem/1.5 monospace; border: 1px solid #888; border-radius: .3rem; }
+.address-controls button { margin-top: 0; }
+#address-error { margin-block: .5rem; color: light-dark(#a71919, #ffa0a0); }
+#address-error:empty { display: none; }
 iframe { width: 100%; min-height: 26rem; border: 1px solid #888; border-radius: .3rem; background: light-dark(white, #121212); }
 summary { cursor: pointer; margin-top: 1rem; }
 [hidden] { display: none; }

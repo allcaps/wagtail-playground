@@ -242,6 +242,34 @@ changes its title and verifies the frontend document title. PNG and text uploads
 are validated. Other image formats, bulk uploads, every admin feature, large
 files, HTTPS hosting and browsers other than Chromium remain unverified.
 
+## Application address bar
+
+The launcher accepts application paths without exposing the runtime prefix.
+Submitting the address navigates the existing iframe and retains Python state
+and sessions. Links, redirects, iframe refresh, fragment changes and history
+traversal synchronize the path, query string and fragment with the launcher URL
+and direct link. Full URLs and paths that normalize outside the runtime are
+rejected with an inline validation message. Empty input opens the application root.
+
+All 48 browser checks passed in Chrome: 19 baseline, 16 Django and 13 Wagtail.
+They cover input navigation, queries/fragments, validation, synchronization and
+authenticated address-bar navigation. A manual keyboard check verified Enter
+submission and runtime state retention. The 11 Node transport/cookie tests and
+JavaScript syntax checks also passed.
+
+Wagtail's Live link has `target="_blank"`, which previously opened a top-level
+application URL and bootstrapped a new launcher. After each application document
+loads, the launcher delegates ordinary clicks on runtime-local links and changes
+`_blank`, `_top` and `_parent` targets to `_self`. The browser still performs
+native navigation, so application click handlers and unsaved-edit guards remain
+involved. External URLs, other runtimes, downloads and modified clicks are left
+alone. No Wagtail templates or framework internals need changing.
+
+Browser regression checks verify that Live opens the published page in the same
+iframe, updates the path bar and retains the runtime, session and published data
+when returning to the editor. Additional browser checks cover the target-routing
+boundaries for external links, downloads, modified clicks and other runtimes.
+
 References: [Pyodide workers](https://pyodide.org/en/stable/usage/webworker.html),
 [service-worker fetch events](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/fetch_event),
 [cookie header restrictions](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie).

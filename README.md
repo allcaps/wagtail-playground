@@ -39,6 +39,16 @@ Links and **Refresh application** retain Python state. Reloading the launcher
 starts a new runtime, retaining the current application path but resetting the
 request counter. Tabs have independent runtime IDs and state.
 
+Use **Application path** above the iframe to navigate within the running demo.
+Enter a path such as `/admin/` or `/search/?query=test`, then press Enter or **Go**.
+The leading slash is optional; an empty value opens `/`. Links, redirects and
+fragment changes update the bar. Query strings and fragments are preserved when
+reopening a path. Full URLs and paths outside the current demo are rejected.
+Address-bar navigation keeps the current Python runtime, data and login session.
+Ordinary clicks on links to this demo that request a new tab or top-level window
+(including Wagtail's **Live** link) stay in the iframe. External links, downloads
+and explicit Ctrl/Cmd-clicks retain their normal behavior.
+
 ## Django example
 
 The example is a small standalone Django project in `web/examples/django/`.

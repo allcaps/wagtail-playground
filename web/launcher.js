@@ -6,6 +6,9 @@ const diagnostics = document.querySelector('#diagnostics');
 const frame = document.querySelector('#application');
 const refresh = document.querySelector('#refresh');
 const direct = document.querySelector('#direct');
+const address = document.querySelector('#address');
+const addressError = document.querySelector('#address-error');
+const go = document.querySelector('#go');
 const incoming = new URL(location.href);
 const applicationPath = incoming.pathname.match(/^\/app\/[^/]+(\/.*)?$/);
 const applicationId = incoming.pathname.split('/')[2] || '';
@@ -17,10 +20,11 @@ if (applicationPath) {
   else if (applicationId.startsWith('wsgi-')) requestedExample = 'wsgi';
 }
 const example = ['wagtail', 'django', 'wsgi'].includes(requestedExample) ? requestedExample : 'http';
-let path = applicationPath ? (applicationPath[1] || '/') + incoming.search : incoming.searchParams.get('path') || '/';
+let path = applicationPath ? (applicationPath[1] || '/') + incoming.search + incoming.hash : incoming.searchParams.get('path') || '/';
 if (!path.startsWith('/') || path.startsWith('//')) path = '/';
 const runtimeId = `${example === 'http' ? '' : `${example}-`}${crypto.randomUUID()}`;
 const prefix = `/app/${runtimeId}`;
+address.value = path;
 const cookies = new RuntimeCookies(prefix);
 const ownerURL = new URL('/', location.origin);
 ownerURL.searchParams.set('runtime', runtimeId);
@@ -76,16 +80,69 @@ navigator.serviceWorker?.addEventListener('message', async ({ data, ports }) => 
 });
 
 refresh.addEventListener('click', () => frame.contentWindow.location.reload());
-frame.addEventListener('load', () => {
-  const current = new URL(frame.contentWindow.location.href);
+address.addEventListener('input', () => {
+  address.setCustomValidity('');
+  address.removeAttribute('aria-invalid');
+  addressError.textContent = '';
+});
+document.querySelector('#address-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (address.disabled) return;
+  const entered = address.value.trim();
+  const destination = new URL(`${prefix}/${entered.replace(/^\//, '')}`, location.origin);
+  if (/^[a-z][a-z\d+.-]*:/i.test(entered) || entered.startsWith('//')
+      || destination.origin !== location.origin || !destination.pathname.startsWith(`${prefix}/`)) {
+    const message = 'Enter a path within this demo, such as /admin/.';
+    address.setCustomValidity(message);
+    address.setAttribute('aria-invalid', 'true');
+    addressError.textContent = message;
+    address.reportValidity();
+    return;
+  }
+  frame.src = destination.href;
+});
+
+function syncAddress() {
+  let current;
+  try {
+    current = new URL(frame.contentWindow.location.href);
+  } catch {
+    return; // An external link may have left the same-origin application.
+  }
   if (!current.pathname.startsWith(`${prefix}/`)) return;
-  path = current.pathname.slice(prefix.length) + current.search;
+  path = current.pathname.slice(prefix.length) + current.search + current.hash;
+  address.value = path;
+  address.setCustomValidity('');
+  address.removeAttribute('aria-invalid');
+  addressError.textContent = '';
   ownerURL.searchParams.set('path', path);
   history.replaceState(null, '', ownerURL);
   direct.href = current.href;
   direct.target = '_blank';
   direct.rel = 'noopener';
   direct.hidden = false;
+}
+
+frame.addEventListener('load', () => {
+  syncAddress();
+  try {
+    frame.contentWindow.addEventListener('hashchange', syncAddress);
+    frame.contentWindow.addEventListener('popstate', syncAddress);
+    frame.contentDocument.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.hasAttribute('download')) return;
+      const target = (link.target || frame.contentDocument.querySelector('base[target]')?.target || '').toLowerCase();
+      if (!['_blank', '_top', '_parent'].includes(target)) return;
+      const destination = new URL(link.href);
+      if (destination.origin === location.origin && destination.pathname.startsWith(`${prefix}/`)) {
+        // Keep native navigation and application handlers, including unsaved-edit guards.
+        link.target = '_self';
+      }
+    }, true);
+  } catch {
+    // External pages cannot be observed, but the path bar can return to the demo.
+  }
 });
 
 try {
@@ -142,6 +199,8 @@ try {
   frame.src = prefix + path;
   frame.hidden = false;
   refresh.disabled = false;
+  address.disabled = false;
+  go.disabled = false;
   status.textContent = `Ready · Pyodide ${info.pyodide} · Python ${info.python.split(' ')[0]}${applicationInfo.django ? ` · Django ${applicationInfo.django}` : ''}${applicationInfo.wagtail ? ` · Wagtail ${applicationInfo.wagtail}` : ''}`;
 } catch (error) {
   runtime.close();

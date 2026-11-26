@@ -69,9 +69,12 @@ try {
   login.requestSubmit();
   await waitFor(() => app.contentDocument?.querySelector('#signed-in'), 'login POST');
   check(app.contentDocument.querySelector('#signed-in').textContent.includes('admin'), 'Login creates a session that survives a redirect');
-  app.contentDocument.querySelector('a[href$="/admin/"]').click();
+  const address = playground.contentDocument.querySelector('#address');
+  address.value = '/admin/';
+  address.dispatchEvent(new playground.contentWindow.Event('input', { bubbles: true }));
+  playground.contentDocument.querySelector('#address-form').requestSubmit();
   await waitFor(() => app.contentDocument?.querySelector('#site-name'), 'admin index');
-  check(app.contentDocument.body.textContent.includes('Site administration'), 'Authenticated Django admin');
+  check(app.contentDocument.body.textContent.includes('Site administration') && address.value === '/admin/', 'Address bar navigation preserves the Django login session');
   const adminCSS = await request(`${prefix}/static/admin/css/base.css`);
   check(adminCSS.status === 200 && (await adminCSS.text()).includes('body'), 'Django admin static assets');
   app.contentDocument.querySelector('a[href$="/notes/note/add/"]').click();
