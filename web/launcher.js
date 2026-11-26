@@ -9,6 +9,9 @@ const direct = document.querySelector('#direct');
 const address = document.querySelector('#address');
 const addressError = document.querySelector('#address-error');
 const go = document.querySelector('#go');
+const restart = document.querySelector('#restart');
+const reset = document.querySelector('#reset');
+let savedProject = false;
 const incoming = new URL(location.href);
 const applicationPath = incoming.pathname.match(/^\/app\/[^/]+(\/.*)?$/);
 const applicationId = incoming.pathname.split('/')[2] || '';
@@ -20,6 +23,7 @@ if (applicationPath) {
   else if (applicationId.startsWith('wsgi-')) requestedExample = 'wsgi';
 }
 const example = ['wagtail', 'django', 'wsgi'].includes(requestedExample) ? requestedExample : 'http';
+const project = incoming.searchParams.get('project') || 'tutorial';
 let path = applicationPath ? (applicationPath[1] || '/') + incoming.search + incoming.hash : incoming.searchParams.get('path') || '/';
 if (!path.startsWith('/') || path.startsWith('//')) path = '/';
 const runtimeId = `${example === 'http' ? '' : `${example}-`}${crypto.randomUUID()}`;
@@ -30,15 +34,39 @@ const ownerURL = new URL('/', location.origin);
 ownerURL.searchParams.set('runtime', runtimeId);
 ownerURL.searchParams.set('path', path);
 if (example !== 'http') ownerURL.searchParams.set('example', example);
+if (example === 'wagtail') ownerURL.searchParams.set('project', project);
 history.replaceState(null, '', ownerURL);
 const runtime = new PythonRuntime();
 const restartURL = new URL('/', location.origin);
 if (example !== 'http') restartURL.searchParams.set('example', example);
+if (example === 'wagtail') restartURL.searchParams.set('project', project);
 
-document.querySelector('#restart').addEventListener('click', () => {
-  runtime.close();
-  cookies.clear();
-  location.assign(restartURL);
+restart.addEventListener('click', async () => {
+  restart.disabled = true;
+  try {
+    if (savedProject) await runtime.request('save-project');
+    runtime.close();
+    cookies.clear();
+    location.assign(restartURL);
+  } catch (error) {
+    status.textContent = error.message;
+    restart.disabled = false;
+  }
+});
+reset.addEventListener('click', async () => {
+  if (!confirm('Delete this project’s saved pages and uploads and start over?')) return;
+  reset.disabled = true;
+  restart.disabled = true;
+  try {
+    await runtime.request('reset-project', {}, 30000);
+    runtime.close();
+    cookies.clear();
+    location.assign(restartURL);
+  } catch (error) {
+    status.textContent = error.message;
+    reset.disabled = false;
+    restart.disabled = false;
+  }
 });
 window.addEventListener('pagehide', () => {
   runtime.close();
@@ -117,7 +145,7 @@ function syncAddress() {
   addressError.textContent = '';
   ownerURL.searchParams.set('path', path);
   history.replaceState(null, '', ownerURL);
-  direct.href = current.href;
+  direct.href = savedProject ? ownerURL.href : current.href;
   direct.target = '_blank';
   direct.rel = 'noopener';
   direct.hidden = false;
@@ -156,8 +184,14 @@ try {
     status.textContent = example === 'wagtail' ? 'Installing Wagtail and preparing the demosite…'
       : example === 'django' ? 'Installing Django and preparing SQLite…' : 'Loading the WSGI example…';
     applicationInfo = await runtime.request('application-init', {
-      manifestURL: `/examples/${example}/manifest.json`, prefix, origin: location.origin,
+      manifestURL: `/examples/${example}/manifest.json`, prefix, origin: location.origin, project,
     }, 300000);
+  }
+  savedProject = !!applicationInfo.storage;
+  if (savedProject) {
+    restart.textContent = 'Restart preview';
+    reset.hidden = false;
+    document.querySelector('#state-description').textContent = 'Pages and uploads are saved in this browser. Restart preview keeps them; Reset project deletes them. Sign in again after restarting.';
   }
   const titles = { wagtail: 'Wagtail in your browser', django: 'Django in your browser', wsgi: 'Python through WSGI', http: 'Browser requests, Python responses' };
   document.querySelector('h1').textContent = titles[example];

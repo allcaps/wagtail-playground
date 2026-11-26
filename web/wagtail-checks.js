@@ -17,7 +17,7 @@ async function waitFor(read, description, timeout = 300000) {
     const launcher = playground.contentDocument;
     const status = launcher?.querySelector('#status')?.textContent;
     if (status?.startsWith('Could not start')) throw new Error(status);
-    const appText = launcher?.querySelector('#application')?.contentDocument?.body.innerText;
+    const appText = launcher?.querySelector('#application')?.contentDocument?.body?.innerText;
     if (appText?.startsWith('Python request failed:')) throw new Error(appText);
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -25,10 +25,11 @@ async function waitFor(read, description, timeout = 300000) {
 }
 
 try {
-  playground.src = '/?example=wagtail';
-  const app = await waitFor(() => {
+  const project = `checks-${crypto.randomUUID()}`;
+  playground.src = `/?example=wagtail&project=${project}`;
+  let app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
-    return frame?.contentDocument?.body.textContent.includes('Welcome to your new Wagtail site') && frame;
+    return frame?.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'Wagtail frontend');
   const prefix = new URL(app.src).pathname.replace(/\/$/, '');
   const request = (...args) => playground.contentWindow.fetch(...args);
@@ -121,20 +122,63 @@ try {
   check(documentResponse.status === 200 && (await documentResponse.text()) === 'Wagtail browser document', 'Multipart document upload and binary-safe download');
 
   playground.contentDocument.querySelector('#restart').click();
-  const restarted = await waitFor(() => {
+  app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
-    return frame?.getAttribute('src') && !frame.getAttribute('src').startsWith(prefix)
-      && frame.contentDocument?.body.textContent.includes('Welcome to your new Wagtail site') && frame;
-  }, 'fresh Wagtail baseline');
-  check(restarted.contentDocument.title === baselineTitle, 'Restart discards published edits and restores the baseline');
+    const src = frame?.getAttribute('src');
+    return src && !new URL(src, location.origin).pathname.startsWith(`${prefix}/`)
+      && frame.contentDocument?.title.includes('Published from the browser') && frame;
+  }, 'restart preview with saved data');
+  const resumedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
+  const savedMediaPath = new URL(thumbnailURL).pathname.slice(prefix.length);
+  const savedDocumentPath = new URL(documentURL).pathname.slice(prefix.length);
+  check(app.contentDocument.title.includes('Published from the browser'), 'Restart preview preserves published pages');
+  check((await request(resumedPrefix + savedMediaPath)).status === 200, 'Restart preview restores uploaded images and renditions');
+  const savedDocument = await request(resumedPrefix + savedDocumentPath);
+  check(savedDocument.status === 200 && (await savedDocument.text()) === 'Wagtail browser document', 'Restart preview restores uploaded documents');
+  playground.contentWindow.location.reload();
+  app = await waitFor(() => {
+    const frame = playground.contentDocument?.querySelector('#application');
+    const src = frame?.getAttribute('src');
+    return src && !new URL(src, location.origin).pathname.startsWith(`${resumedPrefix}/`)
+      && frame.contentDocument?.title.includes('Published from the browser') && frame;
+  }, 'browser reload with saved project');
+  check(app.contentDocument.title.includes('Published from the browser'), 'Browser reload preserves published pages');
+  const resumeURL = playground.contentWindow.location.href;
+  playground.src = 'about:blank';
+  await waitFor(() => !playground.contentDocument?.querySelector('#application'), 'closing the saved project');
+  playground.src = resumeURL;
+  app = await waitFor(() => {
+    const frame = playground.contentDocument?.querySelector('#application');
+    return frame?.contentDocument?.title.includes('Published from the browser') && frame;
+  }, 'reopening saved project');
+  check(app.contentDocument.title.includes('Published from the browser'), 'Closing and reopening the page preserves saved project data');
+  const reopenedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
+  // This check owns a fresh project ID, so resetting cannot erase another project.
+  playground.contentWindow.confirm = () => true;
+  playground.contentDocument.querySelector('#reset').click();
+  let restarted = await waitFor(() => {
+    const frame = playground.contentDocument?.querySelector('#application');
+    return frame?.getAttribute('src') && !new URL(frame.getAttribute('src'), location.origin).pathname.startsWith(`${reopenedPrefix}/`)
+      && frame.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
+  }, 'reset to fresh Wagtail baseline');
+  check(restarted.contentDocument.title === baselineTitle, 'Reset project discards published edits and restores the baseline');
+  const resetPrefix = new URL(restarted.src).pathname.replace(/\/$/, '');
+  playground.contentWindow.location.reload();
+  restarted = await waitFor(() => {
+    const frame = playground.contentDocument?.querySelector('#application');
+    const src = frame?.getAttribute('src');
+    return src && !new URL(src, location.origin).pathname.startsWith(`${resetPrefix}/`)
+      && frame.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
+  }, 'persisted reset after browser reload');
+  check(restarted.contentDocument.title === baselineTitle, 'Reset stays cleared after a browser reload');
   const newPrefix = new URL(restarted.src).pathname.replace(/\/$/, '');
   const oldMedia = new URL(thumbnailURL).pathname.slice(prefix.length);
   const oldDocument = new URL(documentURL).pathname.slice(prefix.length);
-  check((await request(newPrefix + oldMedia)).status === 404, 'Restart removes uploaded images and renditions');
-  check((await request(newPrefix + oldDocument)).status === 404, 'Restart removes uploaded documents');
+  check((await request(newPrefix + oldMedia)).status === 404, 'Reset project removes uploaded images and renditions');
+  check((await request(newPrefix + oldDocument)).status === 404, 'Reset project removes uploaded documents');
   restarted.src = `${newPrefix}/admin/`;
   await waitFor(() => restarted.contentDocument?.querySelector('#id_username'), 'login required after restart');
-  check(true, 'Restart clears the Wagtail login session');
+  check(true, 'Login cookies are not restored with project data');
 } catch (error) {
   check(false, error.stack || error.message);
 } finally {

@@ -7,15 +7,22 @@ import sys
 from urllib.parse import unquote_to_bytes, urlsplit
 
 application = None
+application_module = None
 
 
 def initialize_application(config_json):
-    global application
+    global application, application_module
     config = json.loads(config_json)
     sys.path.insert(0, config["directory"])
-    module = importlib.import_module(config["entrypoint"])
-    application, info = module.initialize(config)
+    application_module = importlib.import_module(config["entrypoint"])
+    application, info = application_module.initialize(config)
     return json.dumps(info)
+
+
+def checkpoint_application():
+    checkpoint = getattr(application_module, "prepare_storage_sync", None)
+    if checkpoint is not None:
+        checkpoint()
 
 
 def handle_wsgi_request(request_json):

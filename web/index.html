@@ -10,7 +10,7 @@
   <h1>Browser requests, Python responses</h1>
   <p id="status" role="status">Loading Python…</p>
   <p>Navigate inside the frame. The launcher keeps its Python worker alive.</p>
-  <p><button id="refresh" disabled>Refresh application</button> <button id="restart">Restart demo</button> <a id="direct" hidden>Open this application path in a new tab</a></p>
+  <p><button id="refresh" disabled>Refresh application</button> <button id="restart">Restart demo</button> <button id="reset" hidden>Reset project</button> <a id="direct" hidden>Open this application path in a new tab</a></p>
   <form id="address-form" aria-label="Application navigation">
     <label for="address">Application path</label>
     <div class="address-controls">
@@ -21,7 +21,7 @@
   </form>
   <iframe id="application" title="Python application" hidden></iframe>
   <details><summary>Runtime and socket findings</summary><pre id="diagnostics">Waiting for Python.</pre></details>
-  <p>Changes last while this launcher stays open. Restart the demo to discard changes and return to the initial state.</p>
+  <p id="state-description">Changes last while this launcher stays open. Restart the demo to discard changes and return to the initial state.</p>
   <p><a href="/checks.html">Phase 1 and 2 checks</a> · <a href="/django-checks.html">WSGI and Django checks</a> · <a href="/wagtail-checks.html">Wagtail checks</a></p>
 </main>
 <script type="module" src="/launcher.js"></script>

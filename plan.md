@@ -167,14 +167,14 @@ Acceptance checks:
 - View the frontend, log into the admin, edit a page and publish it; confirm the published result on the frontend.
 - Upload an image and a document, serve both back to the browser and generate an image rendition.
 - Verify that database changes and uploaded media remain available during application navigation and iframe refresh.
-- Verify that a full launcher reload or restart discards changes, sessions and uploaded media and restores the packaged baseline.
-- Provide an explicit restart action that starts a fresh runtime and returns to the initial demo page.
+- On the educational branch, save Wagtail's SQLite database and media in browser storage and restore them across launcher reloads, preview restarts and closing/reopening the page. Keep login cookies session-only.
+- Provide separate Restart preview (retain saved work) and Reset project (confirm deletion and restore the packaged baseline) actions. Report storage failures and prevent concurrent writers to the same saved project.
 
 ### Working approach
 
 Keep each phase independently runnable and testable. Retain the example applications as regression tests and demonstrations of the underlying technology.
 
-Use disposable in-memory state throughout. Every launch starts from the packaged baseline. Refreshing only the application iframe retains state while the owning launcher and runtime remain alive. Clean up runtime-scoped cookie mirrors when the launcher leaves the page. Browser caching of downloaded code and service-worker registration is separate from application data and may remain.
+Keep the earlier examples disposable. For the educational Wagtail example, persist database and media per project in the browser; source-code editing and source persistence are later work. Refreshing only the application iframe retains the live runtime. Clean up runtime-scoped cookie mirrors when the launcher leaves the page. Browser caching of downloaded code and service-worker registration is separate from saved application data.
 
 Document findings, limitations and architectural decisions as we progress.
 

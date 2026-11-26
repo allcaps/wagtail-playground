@@ -66,11 +66,11 @@ The plain WSGI example demonstrates a binary POST endpoint (`echo/`) and setting
 two cookies before a redirect. The buffered WSGI bridge is framework-agnostic;
 Django configuration and bootstrapping stay inside the example project.
 
-SQLite and sessions live in worker memory. Application refresh retains them;
+In the earlier Django example, SQLite and sessions live in worker memory. Application refresh retains them;
 reloading or closing the launcher discards them. **Restart demo** returns the
 selected example to its initial page in a fresh runtime. Every launch starts
 from the packaged baseline. Database changes and uploads are intentionally
-session-only; cross-launch persistence is outside the planned scope.
+session-only. The educational Wagtail example below saves database and media state.
 
 ## Wagtail example
 
@@ -90,9 +90,29 @@ migrations and administrator creation happen in the worker.
 Open the **Admin Interface** link on the welcome page and sign in with
 **admin / changeme**. Edit and publish the Home page, upload images and documents,
 and inspect image renditions. The scaffold's HomePage has no content fields;
-publishing a new title changes the frontend document title. All changes and
-uploads remain in worker memory until the launcher reloads or **Restart demo**
-is used. Restart restores Home and empty image/document libraries.
+publishing a new title changes the frontend document title.
+
+On the `educational-vs-code` branch, the database and uploaded media are saved
+in this browser using IndexedDB. They survive browser reloads, closing/reopening
+the page and **Restart preview**. **Reset project** asks before deleting the saved
+data and restoring Home and empty image/document libraries. Login cookies are
+session-only, so sign in again after restarting. Source-code editing and saving
+source files are not implemented yet.
+
+The default saved project is `tutorial`. Use `/?example=wagtail&project=my-lesson`
+for an independent project; IDs accept letters, numbers, underscores and hyphens.
+The launcher's direct link includes this project ID. Each saved project can be
+open in one tab at a time; another tab reports that the project is already open.
+Different project IDs can run independently. Saved data belongs to the current
+browser profile and origin (including port), and can be lost if site data is
+cleared or evicted. Storage failures are reported rather than falling back to a
+temporary project.
+
+The worker restores the persistent filesystem before migrations and saves after
+startup and each completed application request. SQLite connections are closed
+before saving. Responses are not acknowledged until the save completes; there
+is no asynchronous page-close save to depend on. An operation interrupted before
+completion is not guaranteed to be saved.
 
 The browser settings use Wagtail's existing views and Django's static/media
 serving views with the runtime URL prefix. Remote avatars and Wagtail update
@@ -136,8 +156,9 @@ take longer because they initialize fresh Django runtimes.
 
 Open <http://localhost:8000/wagtail-checks.html> for Wagtail checks: frontend,
 login, admin assets, page publishing, PNG upload, stored thumbnail generation,
-image resizing, iframe refresh, document upload/download, and restart cleanup of
-edits, sessions and media. Package the demosite before running this page.
+image resizing, iframe refresh, document upload/download, persistence across
+restart/reload/reopening, and Reset project cleanup. Each run uses an isolated
+project ID. Package the demosite before running this page.
 
 Also perform these navigation checks in a fresh Chromium profile or incognito
 window with no existing service-worker registration:
@@ -186,9 +207,10 @@ are unverified. No hosted deployment is included.
   HttpOnly cookies stay in the launcher jar. This is not a native browser cookie
   implementation: parent-domain cookies and cross-site SameSite behavior are
   unsupported, and application JavaScript cookie writes do not update the jar.
-- SQLite and uploaded media exist only in worker memory. Durable application
-  storage is outside scope. Closing/reloading the owner disposes of its state; stale runtime
-  requests return 503. Browser history may restore previously rendered documents.
+- Wagtail database/media persist in browser storage on this educational branch;
+  the earlier examples remain disposable. Cookies and source changes are not
+  persisted. Closing/reloading the owner ends its runtime; stale runtime URLs
+  return 503. Reopening the saved project restores its database/media.
 - Wagtail's browser checks cover a small PNG and text document. Other formats,
   bulk uploads, every admin feature and large files remain unverified.
 - The same-origin iframe is a navigation boundary, not a security sandbox for

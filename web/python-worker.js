@@ -1,9 +1,13 @@
+import { ProjectStorage } from '/project-storage.js';
+
 // Pin the runtime. Only application manifests opt into third-party packages.
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/';
 let pyodide;
 let output = [];
 let queue = Promise.resolve();
 let applicationReady = false;
+let storage;
+let resetting = false;
 
 async function handle(message) {
   if (message.type === 'init') {
@@ -35,6 +39,10 @@ async function handle(message) {
     const response = await fetch(manifestURL);
     if (!response.ok) throw new Error('Could not load application manifest.');
     const manifest = await response.json();
+    if (manifest.storage) {
+      storage = new ProjectStorage(pyodide.FS, manifest.storage, message.project || 'tutorial');
+      await storage.open();
+    }
     if (manifest.pyodidePackages?.length) await pyodide.loadPackage(manifest.pyodidePackages);
     if (manifest.packages.length) {
       await pyodide.loadPackage('micropip');
@@ -60,16 +68,43 @@ async function handle(message) {
     pyodide.runPython(await bridge.text());
     pyodide.globals.set('config_json', JSON.stringify({
       directory, entrypoint: manifest.entrypoint, prefix: message.prefix, origin: message.origin,
+      dataDirectory: storage?.path,
     }));
     const info = JSON.parse(pyodide.runPython('initialize_application(config_json)'));
+    if (storage) {
+      pyodide.runPython('checkpoint_application()');
+      await storage.synchronize();
+      info.storage = { project: message.project || 'tutorial', directory: storage.path };
+    }
     applicationReady = true;
     return info;
   }
   if (message.type === 'http') {
+    if (resetting) throw new Error('Project is resetting.');
     pyodide.globals.set('request_json', JSON.stringify(message.request));
-    const result = JSON.parse(pyodide.runPython(applicationReady
-      ? 'handle_wsgi_request(request_json)' : 'handle_request(request_json)'));
-    return result;
+    try {
+      return JSON.parse(pyodide.runPython(applicationReady
+        ? 'handle_wsgi_request(request_json)' : 'handle_request(request_json)'));
+    } finally {
+      if (storage) {
+        pyodide.runPython('checkpoint_application()');
+        await storage.synchronize();
+      }
+    }
+  }
+  if (message.type === 'save-project') {
+    if (storage) {
+      pyodide.runPython('checkpoint_application()');
+      await storage.synchronize();
+    }
+    return null;
+  }
+  if (message.type === 'reset-project') {
+    if (!storage) throw new Error('This example has no saved project.');
+    resetting = true;
+    pyodide.runPython('checkpoint_application()');
+    await storage.clear();
+    return null;
   }
   throw new Error(`Unknown worker operation: ${message.type}`);
 }

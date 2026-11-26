@@ -1,6 +1,7 @@
 {
   "entrypoint": "wagtail_bootstrap",
   "archive": "application.zip",
+  "storage": "educational-wagtail-v1",
   "files": [],
   "pyodidePackages": ["sqlite3", "hashlib", "tzdata", "pillow", "pillow-heif", "pydantic"],
   "packages": [

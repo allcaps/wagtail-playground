@@ -1,5 +1,10 @@
 # Playground findings
 
+The educational branch now saves Wagtail database/media per project in browser
+storage. Earlier proof-of-concept examples remain disposable; the original
+session-only decision below describes those milestones. Current persistence
+behavior is documented in the educational storage section.
+
 ## Architecture and reuse
 
 Use Pyodide's loader, Python execution API and standard `Worker` messages. The
@@ -136,15 +141,15 @@ semantics and syncing application JavaScript cookie writes back to the jar are
 outside this proof of concept. Django's normal forms use hidden CSRF tokens and
 the jar's cookie, so CSRF protection is retained.
 
-## Storage investigation
+## Original demo storage policy
 
 The Django database is a file in Pyodide's default MEMFS. It survives application
 navigation while its owner worker lives, and disappears on owner restart. Media
 storage is not implemented in Phase 4.
 
-The chosen behavior is session-only state for demonstrations and PR previews.
+The initial behavior was session-only state for demonstrations and PR previews.
 Every launch restores the packaged baseline; edits, sessions and future media
-uploads exist only in MEMFS. Do not mount IDBFS or add durable application storage.
+uploads existed only in MEMFS. That remains the behavior of the earlier demos.
 Application iframe refresh retains the live runtime. Launcher reload, close or
 **Restart demo** disposes of it. Restart returns to the selected example's initial
 page. A launcher restored from the browser's back/forward cache starts fresh.
@@ -154,9 +159,51 @@ or `pagehide`. Mirrors are session cookies even when the virtual server cookie
 has a longer expiry; that expiry is honored only within the runtime jar. Cleanup
 cannot be guaranteed after a browser crash. HTTP caching of code and the retained
 service-worker registration are separate from application state; neither stores
-the database or uploaded media. Cross-refresh persistence is not needed for the
-current use cases and has been removed from Phase 5.
+the database or uploaded media. Cross-refresh persistence was omitted from the
+original demo milestone; the educational branch now adds it for learners.
 See [Pyodide's filesystem documentation](https://pyodide.org/en/0.29.3/usage/file-system.html).
+
+## Educational storage
+
+On `educational-vs-code`, Wagtail opts into IDBFS using the application manifest's
+`storage` namespace. A stable `project` URL parameter (default `tutorial`) selects
+its mount at `/saved-projects/educational-wagtail-v1/<project>`. Runtime IDs still
+change on every launch, and the launcher link preserves the saved project ID.
+Database and media live under this mount; application source and dependencies
+remain outside it and are loaded from the package each time.
+
+The worker acquires an exclusive Web Lock for the project, mounts IDBFS and
+awaits `syncfs(true)` before migrations. Startup and every completed application
+request call an optional application checkpoint and await `syncfs(false)` before
+replying. Wagtail's checkpoint closes Django database connections so SQLite's
+database/journal writes finish before saving. Python operations and filesystem
+synchronizations remain serialized. No page-close asynchronous save is required.
+Requests interrupted before completion are not guaranteed to persist.
+
+**Restart preview** flushes completed work and relaunches with the saved project.
+**Reset project** confirms deletion, closes SQLite, removes database and media,
+awaits committed deletion and starts from the packaged baseline. Login cookies
+remain session-only. Source editing, migration-file persistence, VS Code
+integration and source import/export are later work.
+
+Opening the same project in another tab fails with an explicit message until the
+owning worker closes. Different project IDs can run independently. Storage errors
+fail visibly; the runtime does not silently switch to an unsaved project. Browser
+storage is origin/profile-specific and can be cleared or evicted by the browser.
+
+The browser suite uses a fresh project ID for every run to avoid changing a
+learner's saved data. It verifies published pages, images/renditions and documents
+across preview restart, browser reload and page reopening, then verifies reset
+and that deleted media stays absent after another reload. A separate real-browser
+check confirmed that a second tab is refused and can open after the first closes.
+Five Node tests cover restore/save ordering, the exclusive lock, failed saves,
+reset deletion and project ID validation.
+Validation passed 56 browser checks (19 baseline, 16 Django, 21 Wagtail) and
+30 automated checks (16 Node, 11 Python, 3 separate Wagtail integration checks).
+
+References: [Pyodide filesystems](https://pyodide.org/en/0.29.3/usage/file-system.html),
+[Emscripten IDBFS and synchronization](https://emscripten.org/docs/api_reference/Filesystem-API.html#filesystem-api-idbfs),
+[Web Locks](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API).
 
 ## Phase 4 verification
 
@@ -229,8 +276,9 @@ document uploads, stored renditions and media/download serving. The browser suit
 passed all 12 checks in Chrome 158 using the actual Pyodide dependencies:
 frontend, login, admin assets, editing/publishing, image upload and thumbnail,
 resizing, iframe refresh, document upload/download and restart restoration of
-the baseline, empty media storage and anonymous session state. All database and
-media state remains disposable; no IndexedDB or durable application storage is used.
+the baseline, empty media storage and anonymous session state. These original
+demo checks used disposable state; educational storage extends that behavior as
+described above.
 The earlier browser suites also passed again: 13 baseline checks and 16 WSGI/Django
 checks, for 41 browser checks in total. A direct Wagtail admin URL opened in a
 fresh context bootstrapped the correct example and redirected to login. Native

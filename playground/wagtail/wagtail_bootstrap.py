@@ -1,6 +1,7 @@
 import os
 import sys
 from importlib.metadata import version
+from pathlib import Path
 from urllib.parse import urlsplit
 
 
@@ -10,6 +11,10 @@ def initialize(config):
     os.environ["PLAYGROUND_HOST"] = origin.hostname
     os.environ["PLAYGROUND_ORIGIN"] = config["origin"]
     os.environ["DJANGO_SETTINGS_MODULE"] = "wagtail_settings"
+    if config.get("dataDirectory"):
+        data_directory = Path(config["dataDirectory"])
+        os.environ["DEMO_DATABASE"] = str(data_directory / "db.sqlite3")
+        os.environ["DEMO_MEDIA_ROOT"] = str(data_directory / "media")
     if sys.platform == "emscripten":
         # All interpreter operations and WSGI requests are serialized.
         os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
@@ -35,9 +40,15 @@ def initialize(config):
     return application, {
         "framework": "Wagtail", "wagtail": wagtail.__version__, "django": django.get_version(),
         "database": "SQLite; demosite migrations applied in the browser",
-        "persistence": "Session-only MEMFS; restart discards database changes and uploads",
+        "persistence": "Database and uploads saved in this browser" if config.get("dataDirectory") else "Disposable worker memory",
         "credentials": "admin / changeme",
         "image_and_validation_packages": {
             name: version(name) for name in ("Pillow", "pillow-heif", "pydantic", "pydantic-core")
         },
     }
+
+
+def prepare_storage_sync():
+    # Finish SQLite writes and close connections before IDBFS saves the files.
+    from django.db import connections
+    connections.close_all()
