@@ -8,19 +8,33 @@ See the [educational environment implementation plan](docs/educational-environme
 for progress toward source editing in VS Code for the Web and Django management
 commands. Source editing and persistence are not implemented yet.
 
+The [same-site static editor](web/vscode/README.md) runs real VS Code beside the
+Wagtail preview and shares the launcher's saved database, uploads and project
+lock. It currently exposes a temporary worker-backed proof file; full source
+editing follows in later phases.
+
 ## Run locally
 
 Build the starter archive and serve the static files with Python 3.9 or later:
 
 ```sh
 python3 scripts/package_education.py
-python3 serve.py
+python3 scripts/build_editor.py
+python3 serve.py --editor
 ```
 
-Open <http://localhost:8000/>. Enter a project name and choose **Create project**,
-or select an existing project under **Your projects**. Use `--port 8001` to serve
+Open <http://playground.localhost:8000/>. Enter a project name and choose **Create project**,
+or select an existing project under **Your projects** to open its VS Code workspace
+at `/vscode/?project=<project-id>`. Use `--port 8001` to serve
 on another port. The server only serves static files and a navigation fallback;
 application Python runs in the browser.
+
+The editor builder uses the pinned download from the
+[initial editor setup](web/vscode/README.md). New and existing project selections open the editor
+directly. The editor runs from the same static server; no separate Node
+server is needed. See the [build instructions](web/vscode/README.md) for the
+initial download and hosting layout. Projects on `localhost` remain on that
+origin; they are not moved to `playground.localhost`.
 
 The first launch downloads pinned Pyodide 0.29.3 from jsDelivr and Python packages
 from PyPI/files.pythonhosted.org. Internet access is required. Startup can take a
@@ -103,9 +117,9 @@ WAGTAIL_EXAMPLE=education .venv/bin/python tests/wagtail_example_checks.py
 
 Browser checks use the real service worker and Pyodide:
 
-- <http://localhost:8000/project-checks.html> checks project metadata, validation,
+- <http://playground.localhost:8000/project-checks.html> checks project metadata, validation,
   legacy discovery, concurrent access and the chooser without starting Python.
-- <http://localhost:8000/wagtail-checks.html> checks named creation, publishing,
+- <http://playground.localhost:8000/wagtail-checks.html> checks named creation, publishing,
   images/renditions, documents, navigation, persistence, reopening from the list
   and reset. Each run creates its own project.
 

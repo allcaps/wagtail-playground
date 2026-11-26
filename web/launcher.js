@@ -1,7 +1,16 @@
 import { PythonRuntime } from '/runtime.js';
 import { RuntimeCookies } from '/cookies.js';
+import { connectEditorBridge } from '/editor-bridge.js';
 
-export async function launchProject(selectedProject, catalog) {
+export async function launchProject(selectedProject, catalog, editor = null) {
+  let editorAncestors;
+  if (editor) {
+    document.querySelector('#workspace > a').hidden = true;
+    editorAncestors = Array.from(location.ancestorOrigins || []);
+    if (editorAncestors[0] !== editor.origin || !editorAncestors.every((origin) => {
+      try { return new URL(origin).origin === origin && /^https?:/.test(origin); } catch { return false; }
+    })) throw new Error('The editor preview requires a matching parent origin and Chromium ancestor information.');
+  }
   const status = document.querySelector('#status');
   const diagnostics = document.querySelector('#diagnostics');
   const frame = document.querySelector('#application');
@@ -12,6 +21,7 @@ export async function launchProject(selectedProject, catalog) {
   const go = document.querySelector('#go');
   const restart = document.querySelector('#restart');
   const reset = document.querySelector('#reset');
+  const openEditor = document.querySelector('#open-editor');
   const incoming = new URL(location.href);
   const project = selectedProject.id;
   let path = incoming.searchParams.get('path') || '/';
@@ -28,6 +38,13 @@ export async function launchProject(selectedProject, catalog) {
   const runtime = new PythonRuntime();
   const restartURL = new URL('/', location.origin);
   restartURL.searchParams.set('project', project);
+  if (editor) {
+    for (const url of [ownerURL, restartURL]) {
+      url.searchParams.set('editorOrigin', editor.origin);
+      url.searchParams.set('editorSession', editor.session);
+    }
+    history.replaceState(null, '', ownerURL);
+  }
 
   restart.addEventListener('click', async () => {
     restart.disabled = true;
@@ -39,6 +56,18 @@ export async function launchProject(selectedProject, catalog) {
     } catch (error) {
       status.textContent = error.message;
       restart.disabled = false;
+    }
+  });
+  openEditor.addEventListener('click', async (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    try {
+      await runtime.request('save-project');
+      runtime.close();
+      cookies.clear();
+      location.assign(openEditor.href);
+    } catch (error) {
+      status.textContent = error.message;
     }
   });
   reset.addEventListener('click', async () => {
@@ -78,6 +107,12 @@ export async function launchProject(selectedProject, catalog) {
       const cookie = cookies.header(data.request.url);
       if (cookie) data.request.headers.push(['Cookie', cookie]);
       const response = await runtime.request('http', { request: data.request });
+      if (editor) {
+        // Django's SAMEORIGIN header checks every ancestor, including VS Code.
+        // Replace it with the actual trusted embedding chain for this connection.
+        response.headers = response.headers.filter(([name]) => name.toLowerCase() !== 'x-frame-options');
+        response.headers.push(['Content-Security-Policy', `frame-ancestors 'self' ${editorAncestors.join(' ')}`]);
+      }
       cookies.remember(response.headers, data.request.url);
       response.headers = response.headers.filter(([name]) => name.toLowerCase() !== 'set-cookie');
       ports[0].postMessage({ response });
@@ -127,6 +162,11 @@ export async function launchProject(selectedProject, catalog) {
     addressError.textContent = '';
     ownerURL.searchParams.set('path', path);
     history.replaceState(null, '', ownerURL);
+    if (editor) {
+      // The embedded workspace may use a different storage partition.
+      direct.hidden = true;
+      return;
+    }
     direct.href = ownerURL.href;
     direct.target = '_blank';
     direct.rel = 'noopener';
@@ -207,6 +247,20 @@ export async function launchProject(selectedProject, catalog) {
     address.disabled = false;
     go.disabled = false;
     status.textContent = 'Ready · Sign in to Wagtail with admin / changeme.';
+    connectEditorBridge(runtime, project, editor, runtimeId);
+    if (!editor) {
+      try {
+        const response = await fetch('/vscode/build-info.json');
+        if (response.ok && (await response.json()).origin === location.origin) {
+          const url = new URL('/vscode/', location.origin);
+          url.searchParams.set('project', project);
+          openEditor.href = url;
+          openEditor.hidden = false;
+        }
+      } catch {
+        // The optional editor build does not affect the saved project preview.
+      }
+    }
   } catch (error) {
     runtime.close();
     status.textContent = `Could not start playground: ${error.message}`;

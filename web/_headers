@@ -1,0 +1,11 @@
+# Static editor hosting. Serve this same tree on the main host and its wildcard subdomains.
+/*
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: cross-origin
+
+/vscode/*
+  Cross-Origin-Opener-Policy: same-origin
+  Access-Control-Allow-Origin: *
+
+/vscode-extension/*
+  Access-Control-Allow-Origin: *

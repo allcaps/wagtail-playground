@@ -1,3 +1,5 @@
+import { ProjectCatalog } from '/project-catalog.js';
+
 const results = document.querySelector('#results');
 const playground = document.querySelector('#playground');
 const lines = [];
@@ -29,11 +31,13 @@ try {
   const projectName = `Lesson ${crypto.randomUUID()}`;
   let project = `checks-${crypto.randomUUID()}`;
   if (example === 'education') {
-    playground.src = '/';
-    await waitFor(() => playground.contentDocument?.querySelector('#create')?.disabled === false, 'project chooser');
-    check(!playground.contentDocument.querySelector('a[href*="poc"]'), 'Educational launcher has no proof-of-concept navigation');
-    playground.contentDocument.querySelector('#project-name').value = projectName;
-    playground.contentDocument.querySelector('#create-project').requestSubmit();
+    // These checks exercise the preview transport directly. The project picker
+    // opens VS Code by default; editor routing is checked separately.
+    const catalog = new ProjectCatalog();
+    await catalog.open();
+    project = (await catalog.create(projectName)).id;
+    catalog.db.close();
+    playground.src = `/?project=${project}`;
   } else {
     playground.src = `/poc.html?example=wagtail&project=${project}`;
   }
@@ -44,7 +48,7 @@ try {
   if (example === 'education') {
     project = new URL(playground.contentWindow.location.href).searchParams.get('project');
     check(project && project !== projectName && playground.contentDocument.querySelector('#project-title').textContent === projectName,
-      'Named project creation uses a stable ID and displays its name');
+      'Saved project uses a stable ID and displays its name');
   }
   const prefix = new URL(app.src).pathname.replace(/\/$/, '');
   const request = (...args) => playground.contentWindow.fetch(...args);
@@ -169,7 +173,8 @@ try {
     playground.contentWindow.location.reload();
     const restored = await waitFor(() => [...(playground.contentDocument?.querySelectorAll('#project-list a') || [])]
       .find((link) => new URL(link.href).searchParams.get('project') === project), 'saved project list after reload');
-    restored.click();
+    check(new URL(restored.href).pathname === '/vscode/', 'Saved project selection opens the VS Code route');
+    playground.src = `/?project=${project}`;
   } else {
     playground.src = 'about:blank';
     await waitFor(() => !playground.contentDocument?.querySelector('#application'), 'closing the saved project');

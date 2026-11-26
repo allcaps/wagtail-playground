@@ -24,7 +24,7 @@ findings and blockers in `docs/findings.md`, including browser and package versi
 | --- | --- | --- |
 | 0 | Browser runtime and saved database/media | Complete |
 | 1 | Fresh default tutorial starter | Complete |
-| 2 | VS Code web integration proof | Not started |
+| 2 | VS Code web integration proof | Complete (local static host) |
 | 3 | Saved source workspace and runtime lifecycle | Not started |
 | 4 | VS Code editing connected to the workspace | Not started |
 | 5 | Django management commands | Not started |
@@ -106,6 +106,35 @@ retain the working pinned runtime dependencies instead of upgrading them.
 - Reset restores this exact starter and initialized database.
 
 ## Phase 2 VS Code web integration proof
+
+The local prototype is implemented in `web/vscode-extension/`. It was verified
+in VS Code 1.148.0 using the official web test workbench with isolation enabled:
+the editor opened, edited, saved and reread a file in the live Python worker;
+the real Wagtail preview retained its runtime when hidden, and database/media
+survived closing and reconnecting the panel and reloading the workbench.
+See its README and `docs/findings.md` for commands, headers and measured limits.
+
+The hosting/storage gate is now resolved by the local static layout in
+`web/vscode/`: the workbench and Playground use `playground.localhost:8000`, with
+webviews and extension worker frames on generated subdomains of that same site.
+Project names, published content and uploads were verified in both directions
+between launcher and editor. A second standalone tab was refused while the
+editor owned the same project lock. No application backend or separate Node
+workbench server is required to serve the built files.
+
+Use this layout for Phase 3. The older localhost:3000 development workbench still
+has a separate embedded storage partition; matching the project ID alone does
+not share data. The static builder validates its configured canonical origin.
+Public deployment still needs same-site wildcard DNS/TLS and equivalent headers
+verified on the selected host. No public deployment or extension publication is
+claimed. See `web/vscode/README.md` for build and hosting instructions.
+
+Canonical local routing is `/` for the project list,
+`/vscode/?project=<stable-id>` for a selected workspace, and
+`/app/<runtime-id>/…` for preview requests, all on `playground.localhost:8000`.
+Creating or selecting a project opens VS Code directly. The worker-owning
+preview launcher uses `/?project=<stable-id>` internally. Experimental routes may
+change without compatibility redirects unless explicitly requested.
 
 Prototype a web extension with a small editable virtual workspace before wiring
 in the complete project. Use the official

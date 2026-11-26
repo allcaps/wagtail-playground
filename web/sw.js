@@ -45,7 +45,7 @@ async function forwardRequest(request, runtimeId, path) {
   const requestBody = ['GET', 'HEAD'].includes(request.method) ? [] : Array.from(new Uint8Array(await request.arrayBuffer()));
   if (!owner) {
     return new Response('The Python runtime has closed. Open the playground launcher again.', {
-      status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+      status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'cross-origin-embedder-policy': 'require-corp' },
     });
   }
   const channel = new MessageChannel();
@@ -67,12 +67,16 @@ async function forwardRequest(request, runtimeId, path) {
     });
     if (reply.error) throw new Error(reply.error);
     const { status, headers, body } = reply.response;
+    const responseHeaders = new Headers(headers);
+    // Embedded documents must preserve an isolated editor's embedder policy,
+    // including when the static development server enables it for the launcher.
+    if (request.mode === 'navigate') responseHeaders.set('Cross-Origin-Embedder-Policy', 'require-corp');
     const responseBody = request.method === 'HEAD' || [204, 205, 304].includes(status)
       ? null : Array.isArray(body) ? new Uint8Array(body) : body;
-    return new Response(responseBody, { status, headers });
+    return new Response(responseBody, { status, headers: responseHeaders });
   } catch (error) {
     return new Response(`Python request failed:\n${error.message}`, {
-      status: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+      status: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'cross-origin-embedder-policy': 'require-corp' },
     });
   } finally {
     clearTimeout(timer);

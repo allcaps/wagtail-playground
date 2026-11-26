@@ -239,7 +239,145 @@ form, publishing, reopening through the saved list after a reload, and retaining
 the project name after reset. The archived Python/HTTP and WSGI/Django browser
 checks and all 16 Node plus 13 Python discovery checks also passed.
 
+### VS Code web integration proof (educational Phase 2)
+
+The browser extension in `web/vscode-extension/` uses the real VS Code
+`FileSystemProvider` and a retained webview panel. It has no Node runtime APIs,
+external runtime dependencies or bundling step. The prototype exposes only
+`README.md` and an editable `proof.txt`, backed by `/editor-proof/` in the live
+Pyodide worker. They are deliberately separate from the learner source; proof
+files reset with a new interpreter. Database/media persistence is unchanged.
+
+The verified local chain is VS Code at `http://localhost:3000`, its webview on a
+generated `*.localhost:3000` origin, the owner at `http://localhost:8000`, then the
+Wagtail iframe served by the existing service worker. `@vscode/test-web` 0.0.81
+loaded VS Code 1.148.0, commit `661626d0e72f97806550790a98fb87116c9db825`.
+Chromium 158 reported `crossOriginIsolated: true` inside the owner when the
+workbench used `--coi` and the Playground server used `--editor`.
+
+The webview connects with a random session and project ID. The owner checks its
+immediate browser-reported ancestor against the configured editor origin. Both
+bridges check origin, source, session and project. VS Code hides `window.parent`
+inside webview content, so the webview authenticates and pins the wrapper's real
+message source. The allowed operations are runtime info and bounded proof-file
+list/stat/read/write. The bridge cannot invoke the general Python execute RPC.
+
+Three browser constraints required implementation changes:
+
+- Static responses need the editor's embedder/resource policies and extension
+  files need CORS headers. `serve.py --editor` provides these for local testing.
+  The service worker adds COEP to synthetic iframe navigation responses too;
+  otherwise the isolated launcher blocks its application iframe.
+- Django's `X-Frame-Options: SAMEORIGIN` evaluates all ancestors, including VS
+  Code. Editor-connected responses replace it with a CSP `frame-ancestors`
+  allowlist of the actual embedding chain. Standalone responses retain it.
+- IndexedDB and Web Locks are partitioned across the tested standalone/embedded
+  contexts. A project published in the webview restored its changed title and
+  uploaded document after reconnect, while the standalone launcher at the same
+  origin/ID opened a separate Home baseline. Do not treat those as shared data.
+  Editor mode therefore omits the standalone new-tab link and project switcher.
+
+The editor opened proof.txt, applied edits through VS Code, saved and reread the
+worker's bytes. A manual save also succeeded while the Wagtail preview was hidden
+behind README.md, and revealing it retained the same runtime ID. Closing the
+panel made filesystem operations fail explicitly. Reconnecting created a fresh
+runtime and restored a published page plus uploaded document. Workbench reload
+also restored the saved data. Reconnection notifies clean editor buffers to
+reread the temporary proof files.
+
+All nine embedded bridge browser checks and all 26 normal educational Wagtail
+checks passed with the editor server headers enabled. The 21 Node checks and 13
+Python discovery checks passed. The separate automated VS Code test runner is
+provided but was not executed: this sandbox cannot bind its local server. The
+user started the interactive workbench, which was tested through browser tools.
+
+The initial local proof left the production hosting/storage gate open.
+An owned HTTPS workbench with same-site webview and Playground origins is a
+candidate for preserving shared storage, but needs testing on the chosen host.
+The arbitrary `playground.localhost` alias was not a working substitute for the
+test runner's default host: its extension worker was blocked by the build's CSP.
+The official `vscode.dev` install-from-location command was also exercised;
+localhost requests waited for Chrome's local-network permission, so that host
+was not verified. No browser security was disabled, and nothing was published.
+See [the prototype instructions](../web/vscode-extension/README.md) and the
+[official web-extension guide](https://code.visualstudio.com/api/extension-guides/web-extensions).
+
+### Same-site static workbench: storage gate resolved
+
+The workbench can now run from static files at
+`http://playground.localhost:8000/vscode/`, with both webviews and extension-worker
+iframes on generated `*.playground.localhost:8000` origins. The project owner and
+Wagtail iframe use `http://playground.localhost:8000`. Every ancestor is on the
+same site, while webview origins remain isolated from the workbench origin.
+This matches Chrome's documented
+[chained-iframe storage partitioning rules](https://privacysandbox.google.com/cookies/storage-partitioning#storage_partitioning_on_chained_iframes).
+
+`scripts/build_editor.py` prepares the pinned VS Code 1.148.0 distribution already
+downloaded by the official test workbench. It checks the version and commit,
+preserves the upstream license, and copies the static assets to ignored
+`web/vscode/vendor/`. It records the canonical origin in ignored `build-info.json`.
+The static bootstrap configures both VS Code's webview endpoint and extension
+worker endpoint to same-site generated hosts; leaving the worker endpoint at its
+default CDN prevented the browser extension from starting under these policies.
+
+The upstream extension worker iframe's HTTP CSP permits bare localhost but not
+our local development alias. The builder adds the exact configured loopback
+origin to its script/connect lists. Scripts, inline hashes and hostname
+validators remain intact. No CSP modification is needed for an HTTPS build.
+`serve.py --editor` now supplies CORS for the static editor files and COOP for
+the workbench, alongside the existing COEP/CORP policies. The owner reported
+`crossOriginIsolated: true`. `web/_headers` describes equivalent static policies.
+
+Verified in Chromium 158 using a fresh named project:
+
+- Created the project in the standalone canonical launcher, published a changed
+  Home title and uploaded a document.
+- Opened the real static VS Code workbench for that same ID. Its preview restored
+  the original display name, published title and exact document bytes.
+- Edited/saved/reread proof.txt using VS Code's document APIs; the interpreter ID
+  remained unchanged.
+- Opened the same project in a second standalone tab while the editor was active.
+  It failed with the existing exclusive-project-lock message, confirming the
+  lock was shared across these contexts.
+- Published another title and uploaded another document from the editor's
+  Wagtail runtime. Returned to the project list and reopened the standalone
+  preview; the updated title and both documents were present.
+- Used the launcher's new **Open editor (prototype)** link to return to the static
+  workbench. It saves completed work, closes its worker and navigates in the same
+  tab. This avoids keeping a competing owner alive during the handoff.
+
+The optional editor link appears only if the prepared build's canonical origin
+matches the launcher's origin. No old localhost project is redirected or moved:
+`localhost:8000` and `playground.localhost:8000` remain separate origins. The
+static workbench has an outer **All projects** link; the fixed-project owner
+inside the preview retains its restricted navigation.
+
+All 26 educational Wagtail browser checks passed on the canonical origin with
+the new server headers and optional editor link. All 17 Python discovery checks
+and 21 Node checks passed. The new builder tests cover pinned version/commit,
+license preservation, unchanged upstream source files and scoped CSP changes.
+
+Phase 2 is complete for the local static hosting layout. Use this arrangement for
+Phase 3. The separate localhost:3000 development workbench retains the previously
+observed partitioning behavior. Public deployment is not included: the eventual
+host must serve the same tree on a main host and its wildcard subdomains with
+HTTPS and the tested policies. See [the static editor instructions](../web/vscode/README.md).
+
 ### Database and media persistence
+
+The canonical local user flow now starts at `http://playground.localhost:8000/`.
+Creating or selecting a project opens `/vscode/?project=<stable-id>` directly;
+the chooser does not start a Python worker. The preview owner remains at
+`/?project=<stable-id>` internally and serves iframe requests under
+`/app/<runtime-id>/…`. Runtime IDs remain temporary and do not select saved data.
+The former `/editor/` entry point was removed without a compatibility redirect.
+Build paths, hosting headers, startup output and current instructions use the new
+route and canonical hostname. Existing data is not moved between origins.
+
+Routing verification passed for creation through the name form, reopening an
+existing project directly in real VS Code and retaining published content.
+All 14 catalog/chooser checks, 26
+preview checks, 21 Node checks and 17 Python discovery checks passed.
 
 On `educational-vs-code`, Wagtail opts into IDBFS using the application manifest's
 `storage` namespace. A stable `project` URL parameter (default `tutorial`) selects

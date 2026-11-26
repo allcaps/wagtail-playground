@@ -28,6 +28,7 @@ async function showProjects() {
     const item = document.createElement('li');
     const link = document.createElement('a');
     link.href = projectURL(project.id, requestedPath);
+    link.pathname = '/vscode/';
     link.textContent = project.name;
     const date = document.createElement('span');
     date.className = 'project-date';
@@ -48,7 +49,11 @@ try {
     document.querySelector('#project-title').textContent = project.name;
     history.replaceState(null, '', projectURL(project.id, requestedPath));
     const { launchProject } = await import('/launcher.js');
-    await launchProject(project, catalog);
+    const editor = incoming.searchParams.has('editorSession') ? {
+      origin: incoming.searchParams.get('editorOrigin'),
+      session: incoming.searchParams.get('editorSession'),
+    } : null;
+    await launchProject(project, catalog, editor);
   } else {
     if (applicationPath) {
       document.querySelector('#projects-intro').textContent = 'Choose a project to open this application path.';
@@ -62,7 +67,9 @@ try {
       error.textContent = '';
       try {
         const project = await catalog.create(document.querySelector('#project-name').value);
-        location.assign(projectURL(project.id));
+        const destination = projectURL(project.id);
+        destination.pathname = '/vscode/';
+        location.assign(destination);
       } catch (failure) {
         error.textContent = failure.message;
         create.disabled = false;

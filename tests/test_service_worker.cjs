@@ -6,7 +6,7 @@ const vm = require('node:vm');
 function serviceWorker(windows = []) {
   const handlers = {};
   const context = vm.createContext({
-    URL, Response, MessageChannel, Uint8Array, setTimeout, clearTimeout,
+    URL, Response, Headers, MessageChannel, Uint8Array, setTimeout, clearTimeout,
     fetch: async (url) => new Response(`Static file: ${url}`),
     self: {
       location: { origin: 'https://playground.example' },
@@ -64,7 +64,9 @@ test('direct top-level navigation gets launcher instead of orphan Python respons
 
 test('missing owner gives 503', async () => {
   const dispatch = serviceWorker();
-  assert.equal((await dispatch('/app/missing/')).status, 503);
+  const missing = await dispatch('/app/missing/');
+  assert.equal(missing.status, 503);
+  assert.equal(missing.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp');
   assert.equal((await dispatch('/app/missing/', { method: 'POST' })).status, 503);
 });
 
@@ -114,6 +116,8 @@ test('requests route to the matching owner; query, status and headers survive', 
   assert.equal(requests[2].request.headers[0][0], 'content-type');
   assert.equal(echo.status, 200);
   assert.deepEqual([...new Uint8Array(await echo.arrayBuffer())], [0, 128, 255]);
+  const navigation = await dispatch('/app/correct/', { mode: 'navigate', destination: 'iframe' });
+  assert.equal(navigation.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp');
 });
 
 test('Python failures produce visible 500 responses', async () => {
@@ -131,5 +135,6 @@ test('Python failures produce visible 500 responses', async () => {
   }]);
   const response = await dispatch('/app/broken/');
   assert.equal(response.status, 500);
+  assert.equal(response.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp');
   assert.match(await response.text(), /Expected Python exception/);
 });

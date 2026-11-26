@@ -69,6 +69,7 @@ try {
   const chooser = playground.contentDocument;
   const link = [...chooser.querySelectorAll('#project-list a')].find((item) => new URL(item.href).searchParams.get('project') === first.id);
   check(link?.textContent === name && !chooser.querySelector('#project-list img'), 'Project names render as text without executing HTML');
+  check(new URL(link.href).pathname === '/vscode/', 'Project list opens the VS Code workspace route');
   check(!playground.contentWindow.performance.getEntriesByType('resource').some((item) => /pyodide|python-worker/.test(item.name)), 'Opening the project chooser does not start Python');
   chooser.querySelector('#project-name').value = '   ';
   chooser.querySelector('#create-project').requestSubmit();

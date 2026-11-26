@@ -12,3 +12,6 @@ __pycache__/
 /demoproject/*.sqlite3*
 /demoproject/media/
 /demoproject/static/
+.vscode-test-web/
+/web/vscode/vendor/
+/web/vscode/build-info.json
