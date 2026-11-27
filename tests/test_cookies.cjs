@@ -3,11 +3,11 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-function jar() {
+function jar(prefix = '/app/test') {
   const document = { cookie: '' };
   const context = vm.createContext({ URL, document });
   vm.runInContext(readFileSync('web/cookies.js', 'utf8').replace('export class', 'globalThis.RuntimeCookies = class'), context);
-  return { cookies: new context.RuntimeCookies('/app/test'), document };
+  return { cookies: new context.RuntimeCookies(prefix), document };
 }
 
 test('multiple Set-Cookie headers survive; HttpOnly cookies stay out of document.cookie', () => {
@@ -72,4 +72,46 @@ test('disposing a jar clears credentials and removes only its native mirrors', (
   assert.equal(document.cookie, 'csrftoken=; Path=/app/test/; Max-Age=0; Secure');
   cookies.clear();
   assert.equal(cookies.cookies.size, 0);
+});
+
+test('saved project cookies restore under a new runtime path without exposing HttpOnly values', () => {
+  const { cookies } = jar();
+  cookies.remember([
+    ['Set-Cookie', 'sessionid=secret; Path=/app/test/; HttpOnly'],
+    ['Set-Cookie', 'csrftoken=token; Path=/app/test/; Max-Age=3600'],
+    ['Set-Cookie', 'admin=yes; Path=/app/test/admin'],
+  ], 'http://localhost/app/test/');
+  const saved = structuredClone(cookies.snapshot());
+  const expiry = saved.find((cookie) => cookie.name === 'csrftoken').expires;
+  cookies.clear();
+  const reopened = jar('/app/new');
+  reopened.cookies.restore(saved, 'http://localhost');
+  assert.match(reopened.cookies.header('http://localhost/app/new/admin/'), /sessionid=secret/);
+  assert.match(reopened.cookies.header('http://localhost/app/new/admin/'), /admin=yes/);
+  assert.equal(reopened.cookies.header('http://localhost/app/test/admin/'), '');
+  assert.equal(reopened.cookies.header('http://other.example/app/new/admin/'), '');
+  assert.match(reopened.document.cookie, /Path=\/app\/new\//);
+  assert.doesNotMatch(reopened.document.cookie, /secret/);
+  assert.equal(reopened.cookies.snapshot().find((cookie) => cookie.name === 'csrftoken').expires, expiry);
+});
+
+test('expired and foreign-host saved cookies are discarded and secure scope survives restoration', () => {
+  const { cookies } = jar();
+  cookies.remember([['Set-Cookie', 'secure=yes; Path=/app/test/; Secure; Max-Age=3600']], 'https://localhost/app/test/');
+  const saved = structuredClone(cookies.snapshot());
+  const reopened = jar('/app/new');
+  reopened.cookies.restore([null, { ...saved[0], expires: Date.now() - 1 }, { ...saved[0], host: 'other.example' }], 'https://localhost');
+  assert.equal(reopened.cookies.header('https://localhost/app/new/'), '');
+  reopened.cookies.restore(saved, 'https://localhost');
+  assert.equal(reopened.cookies.header('http://localhost/app/new/'), '');
+  assert.equal(reopened.cookies.header('https://localhost/app/new/'), 'secure=yes');
+});
+
+test('logout removes the saved session so it cannot return on reopening', () => {
+  const { cookies } = jar();
+  cookies.remember([['Set-Cookie', 'sessionid=secret; Path=/app/test/; HttpOnly']], 'http://localhost/app/test/');
+  cookies.remember([['Set-Cookie', 'sessionid=; Path=/app/test/; HttpOnly; Max-Age=0']], 'http://localhost/app/test/');
+  const reopened = jar('/app/new');
+  reopened.cookies.restore(structuredClone(cookies.snapshot()), 'http://localhost');
+  assert.equal(reopened.cookies.header('http://localhost/app/new/'), '');
 });

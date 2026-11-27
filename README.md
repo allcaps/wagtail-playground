@@ -73,7 +73,8 @@ or another project path. Query strings and fragments are supported. Internal
 links, including Wagtail's **Live** link, stay in the preview. External links,
 downloads and explicit Ctrl/Cmd-clicks retain their normal behavior.
 The application-path link includes the project ID so it can reopen saved work.
-Login cookies remain session-only; sign in again after restarting or reopening.
+Login cookies are saved per project, so authentication survives commands, server
+restarts and reopening. Logout, session expiry and deleting the project end it.
 
 Projects belong to the current browser profile and origin, including the port.
 They can be lost if browser site data is cleared or evicted. Each project can be
@@ -98,7 +99,7 @@ In VS Code, open the command palette with **⌘⇧P** (Windows/Linux: **Ctrl+Shi
 Commands save open project files first and show results in the **Wagtail
 Playground** output panel. Each command loads saved code in a fresh interpreter,
 persists generated migrations and database writes, then reloads the preview.
-Sign in again after running a command. The starter is migrated automatically only
+Your login is retained after running a command. The starter is migrated automatically only
 when its database is first created; later migrations require **Wagtail: Migrate**.
 
 For a demo, add `body = RichTextField(blank=True)` to `HomePage` in

@@ -37,7 +37,6 @@ export async function launchProject(selectedProject, catalog, editor = null) {
   history.replaceState(null, '', ownerURL);
   const runtime = new ProjectRuntime((applicationInfo) => {
     // Commands replace Python, while the owner URL and editor connection stay.
-    cookies.clear();
     diagnostics.textContent = JSON.stringify(applicationInfo, null, 2);
     if (applicationInfo.startupError) {
       frame.hidden = true;
@@ -113,7 +112,10 @@ export async function launchProject(selectedProject, catalog, editor = null) {
         response.headers = response.headers.filter(([name]) => name.toLowerCase() !== 'x-frame-options');
         response.headers.push(['Content-Security-Policy', `frame-ancestors 'self' ${editorAncestors.join(' ')}`]);
       }
-      cookies.remember(response.headers, data.request.url);
+      if (response.headers.some(([name]) => name.toLowerCase() === 'set-cookie')) {
+        cookies.remember(response.headers, data.request.url);
+        await catalog.saveCookies(project, cookies.snapshot());
+      }
       response.headers = response.headers.filter(([name]) => name.toLowerCase() !== 'set-cookie');
       ports[0].postMessage({ response });
     } catch (error) {
@@ -199,6 +201,7 @@ export async function launchProject(selectedProject, catalog, editor = null) {
     if (!isSecureContext || !('serviceWorker' in navigator)) {
       throw new Error('Service workers require localhost or HTTPS and a supported browser.');
     }
+    cookies.restore(selectedProject.cookies || [], location.origin);
     const info = await runtime.request('init', {}, 90000);
     status.textContent = 'Preparing your Wagtail project…';
     const applicationInfo = await runtime.request('application-init', {

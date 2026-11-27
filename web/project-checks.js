@@ -37,6 +37,14 @@ try {
   const saved = (await reopened.list()).find((project) => project.id === first.id);
   check(saved.name === name && saved.lastOpened, 'Names and last-opened times survive a new catalog connection');
   check((await reopened.list())[0].id === first.id, 'Recently opened projects appear first');
+  await catalog.saveCookies(first.id, [{ name: 'sessionid', value: 'test-session', path: '/', host: location.hostname,
+    httpOnly: true, secure: false, expires: Infinity }]);
+  const withCookies = (await reopened.list()).find((project) => project.id === first.id);
+  check(withCookies.cookies[0].value === 'test-session' && withCookies.cookies[0].expires === Infinity
+    && withCookies.name === name && withCookies.lastOpened === saved.lastOpened,
+    'Project login cookies persist without changing its name or last-opened date');
+  check(!(await reopened.list()).find((project) => project.id === second.id).cookies,
+    'A different project has its own cookie storage');
   rejected = false;
   try {
     await catalog.transaction('readwrite', (store) => store.add(first));
@@ -118,6 +126,9 @@ try {
   }
   check(!(await catalog.list()).some((project) => project.id === first.id)
     && !(await indexedDB.databases()).some((database) => database.name === storagePath), 'Delete project removes its metadata and source/media/database storage');
+  rejected = false;
+  try { await catalog.saveCookies(first.id, []); } catch { rejected = true; }
+  check(rejected, 'A deleted project cannot be recreated by a cookie save');
   await catalog.discoverSavedProjects();
   check(!(await catalog.list()).some((project) => project.id === first.id), 'Deleted projects are not rediscovered from storage');
   check((await catalog.list()).some((project) => project.id === second.id), 'Deleting one project preserves another project with the same name');

@@ -60,7 +60,7 @@ interpreter restores source/data, runs the command through `call_command`, saves
 its results and starts the preview. It loads current models without reusing the
 old Django registry. A syntax/import failure leaves the source editable and
 appears in output. Fix it and run the command again. Commands restart the server
-and clear login cookies. They accept no shell commands or arbitrary arguments.
+and retain project login cookies. They accept no shell commands or arbitrary arguments.
 
 There is no separate preview-pause UI in this demo. Requests arriving while a
 command runs wait in the owner's queue. Full ownership coordination across
@@ -72,7 +72,7 @@ The webview uses `retainContextWhenHidden`. Switching to another file or hiding
 the panel retains its iframe, Python worker and source edits. Closing the
 preview disposes the worker and makes filesystem operations fail explicitly.
 **Wagtail: Show or Reconnect Preview** opens it again for the same project.
-Source, database and media persist; login cookies reset. Restart server loads
+Source, database, media and project login cookies persist. Restart server loads
 saved Python changes in a fresh interpreter. If Django cannot start, the source
 remains available for correction in VS Code.
 Clean editor buffers receive change notifications when a new runtime connects.

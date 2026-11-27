@@ -604,3 +604,43 @@ iframe width equal to its viewport width.
 Validation: 24 Node checks, 17 Python checks, 22 real-browser catalog checks and
 27 educational Wagtail browser checks passed. The real VS Code preview also
 shows the Restart server label and the static header sign-in hint.
+
+### Management command demo in VS Code
+
+The command palette now offers Wagtail: Make migrations, Wagtail: Migrate and
+Wagtail: Check. Commands save dirty project documents first. Django stdout,
+stderr and failures appear in the Wagtail Playground output panel. The explorer
+refreshes after execution so generated migrations are available for editing.
+Only these three noninteractive commands are accepted; shell commands and
+arbitrary command arguments are not exposed.
+
+The project owner checkpoints/saves the old worker, terminates it, then starts
+a fresh interpreter with the saved source and database. It runs Django's
+call_command before initializing the WSGI application, persists command results,
+and reconnects the preview at the same URL. Login cookies are cleared. The owner
+queues filesystem and HTTP requests while the command runs; there is no separate
+preview-pause UI. As requested for the demo, exclusive ownership throughout
+worker replacement is deferred: the worker-level project lock is released and
+reacquired between interpreters, so this flow assumes no competing owner.
+
+Initial migration setup now runs only when an educational project's database is
+first created. Generating a migration, restarting the server or running Check
+does not silently apply pending migrations. A model change needing a one-off
+default reports a noninteractive error. A failed Django import reports its
+original traceback, leaves source editable, and can be corrected before rerunning
+a command. It does not retry the partially populated Django app registry.
+
+Verified using real VS Code 1.148.0 and the existing Pyodide 0.29.3 runtime: edit
+HomePage to add a RichTextField and FieldPanel, generate 0003_homepage_body.py,
+open the generated migration in VS Code, apply it, and run Check. Wagtail's
+/admin/pages/3/edit/ form then shows the Body field. The generated migration and
+saved model survive a full editor reload.
+
+Validation: 30 Node checks and 17 Python checks passed. The native management
+integration check passed using fresh subprocesses: migration generation, explicit
+application, retained page content, syntax errors and noninteractive default
+failures. All 27 educational Wagtail browser checks and all 11 standard editor
+bridge browser checks passed. The extended editor bridge management suite also
+passed: generation/application, source access after failure, recovery and reload
+persistence. The real VS Code command palette/output path was tested interactively;
+the separate official VS Code test runner remains unexecuted in this sandbox.

@@ -13,7 +13,8 @@ applying its migration, updating the template, and publishing content.
 The current branch is `educational-vs-code`. Source files, generated migrations,
 database and uploaded media will all persist across browser reloads and reopening.
 This supersedes the earlier proposal for session-only source changes. Login
-cookies remain session-only. Download project provides a portable source copy.
+cookies are also saved per project, retaining authentication across commands,
+server restarts and reopening until logout or expiry. Download project provides a portable source copy.
 
 ## Progress
 
@@ -226,7 +227,7 @@ errors and reconnect to the same project after runtime replacement.
 Implemented out of sequence for a demo: VS Code commands for `makemigrations`,
 `migrate` and `check`, with saved source, fresh interpreters, persistent generated
 migrations/database writes and an output panel. Dirty project files are saved
-first. The preview reconnects after each command, requiring sign-in again.
+first. The preview reconnects after each command and retains the project login.
 A failed Django import leaves source editable for correction. Initial migrations
 run only for a new database; later schema changes require the Migrate command.
 There is no separate pause UI. The demo assumes no competing project owner;
@@ -273,8 +274,8 @@ reload and Python module reloading are not required.
 
 Retain saved source, database and media throughout. Show pending-migration or
 application errors with the relevant command guidance. Keep the editor available
-to repair a failed application. Login cookies may be cleared when replacing the
-runtime; preserving an authenticated session is not required initially.
+to repair a failed application. Preserve project login cookies when replacing
+the runtime; logout and server-side session expiry remain effective.
 
 **Acceptance checks**
 

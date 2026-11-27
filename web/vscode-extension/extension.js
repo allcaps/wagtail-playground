@@ -254,7 +254,7 @@ exports.activate = function activate(context) {
         output.appendLine(result.output || '(No output)');
         output.appendLine(result.success ? 'Command completed.' : 'Command failed.');
         if (result.startupError) output.appendLine(`Server could not start:\n${result.startupError}`);
-        else output.appendLine('Server restarted. Sign in again if needed.');
+        else output.appendLine('Server restarted.');
         provider.changes.fire([{ type: vscode.FileChangeType.Changed,
           uri: vscode.Uri.from({ scheme: SCHEME, authority: current.config.project, path: '/' }) }]);
         await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');

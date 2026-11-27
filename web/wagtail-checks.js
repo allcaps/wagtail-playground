@@ -153,6 +153,10 @@ try {
   const savedMediaPath = new URL(thumbnailURL).pathname.slice(prefix.length);
   const savedDocumentPath = new URL(documentURL).pathname.slice(prefix.length);
   check(app.contentDocument.title.includes('Published from the browser'), 'Restart server preserves published pages');
+  if (example === 'education') {
+    const admin = await request(`${resumedPrefix}/admin/pages/3/edit/`);
+    check((await admin.text()).includes('id="page-edit-form"'), 'Restart server preserves the project login');
+  }
   check((await request(resumedPrefix + savedMediaPath)).status === 200, 'Restart server restores uploaded images and renditions');
   const savedDocument = await request(resumedPrefix + savedDocumentPath);
   check(savedDocument.status === 200 && (await savedDocument.text()) === 'Wagtail browser document', 'Restart server restores uploaded documents');
@@ -164,6 +168,11 @@ try {
       && frame.contentDocument?.title.includes('Published from the browser') && frame;
   }, 'browser reload with saved project');
   check(app.contentDocument.title.includes('Published from the browser'), 'Browser reload preserves published pages');
+  if (example === 'education') {
+    const reloadedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
+    const admin = await request(`${reloadedPrefix}/admin/pages/3/edit/`);
+    check((await admin.text()).includes('id="page-edit-form"'), 'Browser reload restores the project login at its new runtime path');
+  }
   const resumeURL = playground.contentWindow.location.href;
   if (example === 'education') {
     playground.contentDocument.querySelector('#workspace > a').click();
@@ -186,6 +195,27 @@ try {
   }, 'reopening saved project');
   check(app.contentDocument.title.includes('Published from the browser'), 'Closing and reopening the page preserves saved project data');
   const reopenedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
+  if (example === 'education') {
+    const admin = await request(`${reopenedPrefix}/admin/pages/3/edit/`);
+    const html = await admin.text();
+    check(html.includes('id="page-edit-form"'), 'Closing and reopening a project preserves its login');
+    const document = new DOMParser().parseFromString(html, 'text/html');
+    const token = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    await request(`${reopenedPrefix}/admin/logout/`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ csrfmiddlewaretoken: token }).toString(),
+    });
+    const afterLogout = await request(`${reopenedPrefix}/admin/`);
+    check((await afterLogout.text()).includes('id_username'), 'Logout removes the project login');
+    playground.contentWindow.location.reload();
+    app = await waitFor(() => {
+      const current = playground.contentDocument?.querySelector('#application');
+      return current?.getAttribute('src') && !current.src.includes(reopenedPrefix) && current;
+    }, 'reopening after logout');
+    const loggedOutPrefix = new URL(app.src).pathname.replace(/\/$/, '');
+    const afterReload = await request(`${loggedOutPrefix}/admin/`);
+    check((await afterReload.text()).includes('id_username'), 'Logout remains effective after a browser reload');
+  }
   if (example === 'education') {
     // This suite owns a disposable project; use the actual list-view deletion.
     playground.contentDocument.querySelector('#workspace > a').click();
@@ -233,7 +263,7 @@ try {
   check((await request(newPrefix + oldDocument)).status === 404, 'Previous project documents are unavailable');
   restarted.src = `${newPrefix}/admin/`;
   await waitFor(() => restarted.contentDocument?.querySelector('#id_username'), 'login required after restart');
-  check(true, 'Login cookies are not restored with project data');
+  check(true, 'A new project does not inherit another project’s login');
 } catch (error) {
   check(false, error.stack || error.message);
 } finally {

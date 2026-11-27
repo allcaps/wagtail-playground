@@ -68,6 +68,20 @@ export class ProjectCatalog {
     });
   }
 
+  async saveCookies(id, cookies) {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db.transaction('projects', 'readwrite');
+      const store = transaction.objectStore('projects');
+      const request = store.get(id);
+      request.onsuccess = () => {
+        if (!request.result) { transaction.abort(); return; }
+        store.put({ ...request.result, cookies });
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error || new Error('Could not save this project’s login cookies.'));
+    });
+  }
+
   async delete(id, onBlocked = () => {}) {
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) throw new Error('This project has an invalid project ID.');
     if (!navigator.locks) throw new Error('This browser does not support locking saved projects.');

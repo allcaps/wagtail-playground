@@ -24,6 +24,7 @@ export class RuntimeCookies {
       const scopedPath = path === this.prefix || path.startsWith(`${this.prefix}/`) ? path : `${this.prefix}/`;
       const cookie = {
         name: pair.slice(0, separator).trim(), value: pair.slice(separator + 1),
+        host: url.hostname,
         path: scopedPath, secure: !!attributes.secure, httpOnly: !!attributes.httponly,
         expires: attributes.expires ? Date.parse(attributes.expires) : Infinity,
       };
@@ -34,20 +35,43 @@ export class RuntimeCookies {
       const key = `${cookie.path}\n${cookie.name}`;
       if (cookie.expires <= Date.now()) this.cookies.delete(key);
       else this.cookies.set(key, cookie);
-      if (!cookie.httpOnly) {
-        let serialized = `${cookie.name}=${cookie.value}; Path=${cookie.path}; SameSite=Lax`;
-        if (cookie.secure) serialized += '; Secure';
-        // Native mirrors are session cookies; server expiry stays in this jar.
-        if (cookie.expires <= Date.now()) serialized += '; Max-Age=0';
-        document.cookie = serialized;
-      }
+      this.mirror(cookie);
+    }
+  }
+
+  mirror(cookie) {
+    if (cookie.httpOnly) return;
+    let serialized = `${cookie.name}=${cookie.value}; Path=${cookie.path}; SameSite=Lax`;
+    if (cookie.secure) serialized += '; Secure';
+    // Native mirrors are temporary; the project jar retains server expiry.
+    if (cookie.expires <= Date.now()) serialized += '; Max-Age=0';
+    document.cookie = serialized;
+  }
+
+  snapshot() {
+    return [...this.cookies.values()]
+      .filter((cookie) => cookie.expires > Date.now())
+      .map((cookie) => ({ ...cookie, path: cookie.path.slice(this.prefix.length) }));
+  }
+
+  restore(entries, origin) {
+    const host = new URL(origin).hostname;
+    if (!Array.isArray(entries)) return;
+    for (const saved of entries) {
+      if (!saved || saved.host !== host || typeof saved.name !== 'string' || !saved.name
+          || typeof saved.value !== 'string' || /[;\r\n]/.test(saved.name + saved.value)
+          || typeof saved.path !== 'string' || (saved.path !== '' && !saved.path.startsWith('/'))
+          || /[;\r\n]/.test(saved.path) || typeof saved.expires !== 'number' || !(saved.expires > Date.now())) continue;
+      const cookie = { ...saved, path: this.prefix + saved.path };
+      this.cookies.set(`${cookie.path}\n${cookie.name}`, cookie);
+      this.mirror(cookie);
     }
   }
 
   header(requestURL) {
     const url = new URL(requestURL);
     return [...this.cookies.values()]
-      .filter((cookie) => cookie.expires > Date.now()
+      .filter((cookie) => cookie.host === url.hostname && cookie.expires > Date.now()
         && (!cookie.secure || url.protocol === 'https:')
         && (url.pathname === cookie.path || url.pathname.startsWith(cookie.path.endsWith('/') ? cookie.path : `${cookie.path}/`)))
       .sort((a, b) => b.path.length - a.path.length)
