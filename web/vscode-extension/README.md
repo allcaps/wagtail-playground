@@ -19,7 +19,7 @@ From the repository root, build the runtime bundle and start the static Playgrou
 
 ```sh
 python3 scripts/package_runtime.py
-python3 serve.py --editor
+python3 serve.py
 ```
 
 In another terminal, start the official VS Code web test workbench:
@@ -83,7 +83,7 @@ storage and project locks. See the [static editor hosting instructions](../vscod
 
 ## Headers and message boundaries
 
-`serve.py --editor` adds COEP `require-corp` and CORP `cross-origin` to static
+`serve.py` adds COEP `require-corp` and CORP `cross-origin` to static
 responses, and CORS access for `/vscode-extension/` files. The service worker adds
 COEP to synthetic iframe navigation responses. For an opted-in editor connection,
 the launcher replaces Django's `X-Frame-Options` header with a CSP

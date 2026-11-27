@@ -57,7 +57,7 @@ test('active workers can reclaim clients after a hard reload', async () => {
   assert.equal(claims, 1);
 });
 
-test('direct top-level navigation gets launcher instead of orphan Python response', async () => {
+test('direct top-level navigation gets the chooser when the project has no active owner', async () => {
   const response = await serviceWorker()('/app/id/nested/', { mode: 'navigate', destination: 'document' });
   assert.equal(await response.text(), 'Static file: /index.html');
 });
@@ -68,6 +68,7 @@ test('missing owner gives 503', async () => {
   assert.equal(missing.status, 503);
   assert.equal(missing.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp');
   assert.equal((await dispatch('/app/missing/', { method: 'POST' })).status, 503);
+  assert.equal((await dispatch('/app/missing/', { method: 'POST', mode: 'navigate', destination: 'document' })).status, 503);
 });
 
 test('requests route to the matching owner; query, status and headers survive', async () => {
@@ -118,6 +119,17 @@ test('requests route to the matching owner; query, status and headers survive', 
   assert.deepEqual([...new Uint8Array(await echo.arrayBuffer())], [0, 128, 255]);
   const navigation = await dispatch('/app/correct/', { mode: 'navigate', destination: 'iframe' });
   assert.equal(navigation.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp');
+  const standalone = await dispatch('/app/correct/admin/?next=/app/correct/', { mode: 'navigate', destination: 'document' });
+  assert.equal(standalone.status, 404);
+  assert.equal(standalone.headers.get('x-python'), 'yes');
+  assert.equal(await standalone.text(), 'Missing');
+  assert.equal(requests.at(-1).request.path, '/admin/?next=/app/correct/');
+  const submitted = await dispatch('/app/correct/echo/', {
+    method: 'POST', mode: 'navigate', destination: 'document',
+    arrayBuffer: async () => new Uint8Array([65, 66]).buffer,
+  });
+  assert.equal(submitted.status, 200);
+  assert.deepEqual([...new Uint8Array(await submitted.arrayBuffer())], [65, 66]);
 });
 
 test('Python failures produce visible 500 responses', async () => {

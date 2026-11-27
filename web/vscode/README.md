@@ -27,7 +27,7 @@ Then, from the repository root:
 ```sh
 python3 scripts/package_runtime.py
 python3 scripts/build_editor.py
-python3 serve.py --editor
+python3 serve.py
 ```
 
 Open <http://playground.localhost:8000/> in Chromium. Creating or selecting a
@@ -36,9 +36,11 @@ Python worker in the project list. VS Code connects to that project automaticall
 **Wagtail Playground** above the editor returns to the project list.
 
 The preview owner remains available at `/?project=<project-id>` for direct preview
-and runtime checks. Its iframe requests `/app/<runtime-id>/…`. Stable project IDs
-reopen saved work; temporary runtime IDs identify the preview owner. Management
-commands can replace its Python interpreter while keeping the same preview URL.
+and runtime checks. Its iframe requests `/app/<project-name>/…`. Stable project IDs
+identify saved work and route requests to their active preview owner. Server
+restarts and management commands keep the same application URL. Opening that
+application URL in a new tab shows the website directly while its editor/owner
+remains open. Without a running owner, direct visits show the project chooser.
 From a standalone preview, **Open editor** saves completed work,
 closes its worker and navigates to `/vscode/` in the same tab.
 
@@ -79,7 +81,7 @@ unchanged. HTTPS builds require no CSP modification. This avoids the default
 test build's restriction to bare localhost over HTTP without disabling browser
 security or putting the webview on the workbench's origin.
 
-`serve.py --editor` provides COEP/CORP, CORS for public editor/extension files, and
+`serve.py` provides COEP/CORP, CORS for public editor/extension files, and
 COOP for the editor. The project service worker and trusted ancestor CSP handling
 are shared with the initial connection proof. See the
 [extension notes](../vscode-extension/README.md) for message boundaries.

@@ -85,9 +85,10 @@ try {
     const timer = setTimeout(() => reject(new Error('Reopening project timed out.')), 360000);
     nextReady = (data) => { clearTimeout(timer); resolve(data); };
   });
+  const oldOwnerDocument = frame.contentDocument;
   frame.contentWindow.location.reload();
   const newRuntime = await reopened;
-  check(newRuntime.runtimeId !== info.runtimeId, 'Reopening starts a fresh Python interpreter');
+  check(frame.contentDocument !== oldOwnerDocument && newRuntime.runtimeId === project, 'Reopening replaces the owner document and keeps the named route');
   check(JSON.stringify(await request('read', '/home/models.py')) === JSON.stringify(bytes), 'Source edits survive reopening the project');
   await request('write', '/home/models.py', original);
   if (new URL(location.href).searchParams.has('management')) {

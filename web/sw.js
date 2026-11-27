@@ -10,12 +10,6 @@ self.addEventListener('fetch', (event) => {
   const match = url.pathname.match(/^\/app\/([^/]+)(\/.*)?$/);
   if (!match) return; // Launcher, editor, CSS and CDN downloads use the network.
 
-  // A top-level application URL needs an owner page, even with an installed SW.
-  // The static host must also serve index.html here for an unregistered first visit.
-  if (event.request.mode === 'navigate' && event.request.destination === 'document') {
-    event.respondWith(fetch('/index.html', { cache: 'no-store' }));
-    return;
-  }
   event.respondWith(forwardRequest(event.request, match[1], (match[2] || '/') + url.search));
 });
 
@@ -44,6 +38,11 @@ async function forwardRequest(request, runtimeId, path) {
   }
   const requestBody = ['GET', 'HEAD'].includes(request.method) ? [] : Array.from(new Uint8Array(await request.arrayBuffer()));
   if (!owner) {
+    // A running owner can serve the website in any tab. Without one, keep the
+    // project chooser for direct visits, including first visits without a SW.
+    if (request.method === 'GET' && request.mode === 'navigate' && request.destination === 'document') {
+      return fetch('/index.html', { cache: 'no-store' });
+    }
     return new Response('The Python runtime has closed. Open the playground launcher again.', {
       status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'cross-origin-embedder-policy': 'require-corp' },
     });

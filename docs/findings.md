@@ -699,3 +699,34 @@ Wagtail checks and the native management integration check passed. Real-browser
 checks passed for 32 catalog/name cases, 32 Wagtail cases and 20 editor/management
 cases. Removed POC routes return 404. Actual VS Code creation, named package
 browsing and the Check command were also verified against screencast_demo.
+
+### Named application routes and default Playground server
+
+Application routing now uses the saved project ID directly: project foo runs at
+/app/foo/, including /app/foo/admin/. Django receives that same SCRIPT_NAME and
+settings prefix, so login next parameters, admin links, assets, media and cookie
+paths contain the project name. The existing service-worker message flow and
+top-level project-chooser behavior are unchanged. No compatibility redirects or
+saved-project migration were added.
+
+A project runtime advertises availability only after successful Django startup.
+Startup/worker-replacement failures cannot claim the route. Cookie mirrors are
+restored only after successful initialization and lock acquisition, so a rejected
+duplicate owner neither installs nor removes the active owner's CSRF cookie.
+HTTP/file requests remain queued during a management command. A pre-replacement
+save failure retains the old worker and its route availability.
+
+Browser checks now detect owner document replacement instead of expecting a new
+application prefix after every restart. Checks cover stable login next URLs,
+restart/reload persistence, rejected duplicate owners and CSRF mirrors, uploads,
+publishing, management commands and recovery. Actual VS Code verification for
+foo showed /admin/login/?next=/app/foo/admin/ in the preview address bar.
+
+The server now enables the Playground's isolation/CORS headers by default. Start
+it with python3 serve.py; --port remains supported and --editor was removed.
+Header tests verify COEP/CORP on static assets and the existing editor-specific
+COOP/CORS policies without binding a network port.
+
+Validation: 35 Node checks, 10 Python checks, 37 Wagtail browser checks and 20
+editor/management browser checks passed. Direct /app/foo/admin/ navigation still
+opens the project chooser. The real VS Code Check command retained the foo login.

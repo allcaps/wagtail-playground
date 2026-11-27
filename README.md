@@ -17,7 +17,7 @@ Build the browser runtime bundle and static editor, then serve them:
 ```sh
 python3 scripts/package_runtime.py
 python3 scripts/build_editor.py
-python3 serve.py --editor
+python3 serve.py
 ```
 
 The packaging script and static server require Python 3.9 or later, with no
@@ -148,10 +148,15 @@ editor. The editor uses generated subdomains; see its [hosting instructions](web
 Preserve JavaScript and WebAssembly MIME types. Rewrite `/app/*` internally to
 `/index.html` with status 200; `web/_redirects` supplies that rule.
 
-The service worker intercepts same-origin `/app/<runtime-id>/...` requests and
+The service worker intercepts same-origin `/app/<project-name>/...` requests and
 forwards them through the launcher to the Pyodide worker and buffered WSGI bridge.
-Other assets and package downloads use the network. Temporary runtime IDs are
-internal routing identifiers; named project IDs identify saved workspaces.
+Other assets and package downloads use the network. Each project keeps the same
+application prefix across server restarts and management commands.
+
+With its project open in the editor, `/app/my_tutorial/` also serves the website
+in a normal browser tab, without the preview frame. Keep the editor tab open: it
+owns the Python runtime. If the project is not running, a direct visit opens the
+project chooser. Closing the editor stops application requests in other tabs.
 
 Chromium is the tested browser. Public HTTPS deployment, offline use and hosting
 under a subpath remain unverified. Streaming responses, large uploads and the

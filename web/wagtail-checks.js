@@ -48,6 +48,7 @@ try {
       'Saved project uses a stable ID and names its browser tab');
   }
   const prefix = new URL(app.src).pathname.replace(/\/$/, '');
+  check(prefix === `/app/${project}`, 'Application URLs use the project name');
   const request = (...args) => playground.contentWindow.fetch(...args);
   const baselineTitle = app.contentDocument.title;
   check(baselineTitle.includes('Home'), 'Default Wagtail frontend and templates');
@@ -57,12 +58,28 @@ try {
 
   app.contentDocument.querySelector('a.option-three').click();
   await waitFor(() => app.contentDocument?.querySelector('#id_username'), 'Wagtail login');
+  check(new URL(app.contentWindow.location.href).searchParams.get('next') === `${prefix}/admin/`, 'Login redirects expose the named application prefix');
   const login = app.contentDocument.querySelector('form');
   login.querySelector('[name=username]').value = 'admin';
   login.querySelector('[name=password]').value = 'changeme';
   login.requestSubmit();
   await waitFor(() => app.contentDocument?.title === 'Dashboard - Wagtail', 'Wagtail dashboard');
   check(true, 'Wagtail login and session redirect');
+  const csrfMirror = app.contentDocument.cookie.split('; ').find((cookie) => cookie.startsWith('csrftoken='));
+  const competing = document.createElement('iframe');
+  competing.title = 'Duplicate project owner under test';
+  competing.src = `/?project=${project}`;
+  document.body.append(competing);
+  try {
+    await waitFor(() => competing.contentDocument?.querySelector('#status')?.textContent.includes('already open in another tab'), 'duplicate owner rejection');
+    const active = await request(`${prefix}/admin/`);
+    check((await active.text()).includes('Dashboard'), 'Rejected duplicate owners do not intercept the active project');
+  } finally {
+    competing.remove();
+  }
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  check(Boolean(csrfMirror) && app.contentDocument.cookie.split('; ').includes(csrfMirror),
+    'Closing a rejected duplicate leaves the active project’s CSRF cookie intact');
   const css = await request(`${prefix}/static/wagtailadmin/css/core.css`);
   check(css.status === 200 && css.headers.get('content-type').includes('text/css'), 'Installed Wagtail admin assets');
 
@@ -139,14 +156,16 @@ try {
   const documentResponse = await request(documentURL);
   check(documentResponse.status === 200 && (await documentResponse.text()) === 'Wagtail browser document', 'Multipart document upload and binary-safe download');
 
+  let ownerDocument = playground.contentDocument;
   playground.contentDocument.querySelector('#restart').click();
   app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     const src = frame?.getAttribute('src');
-    return src && !new URL(src, location.origin).pathname.startsWith(`${prefix}/`)
+    return playground.contentDocument !== ownerDocument && src
       && frame.contentDocument?.title.includes('Published from the browser') && frame;
   }, 'restart preview with saved data');
   const resumedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
+  check(resumedPrefix === prefix, 'Restart server retains the application URL');
   const savedMediaPath = new URL(thumbnailURL).pathname.slice(prefix.length);
   const savedDocumentPath = new URL(documentURL).pathname.slice(prefix.length);
   check(app.contentDocument.title.includes('Published from the browser'), 'Restart server preserves published pages');
@@ -157,18 +176,19 @@ try {
   check((await request(resumedPrefix + savedMediaPath)).status === 200, 'Restart server restores uploaded images and renditions');
   const savedDocument = await request(resumedPrefix + savedDocumentPath);
   check(savedDocument.status === 200 && (await savedDocument.text()) === 'Wagtail browser document', 'Restart server restores uploaded documents');
+  ownerDocument = playground.contentDocument;
   playground.contentWindow.location.reload();
   app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     const src = frame?.getAttribute('src');
-    return src && !new URL(src, location.origin).pathname.startsWith(`${resumedPrefix}/`)
+    return playground.contentDocument !== ownerDocument && src
       && frame.contentDocument?.title.includes('Published from the browser') && frame;
   }, 'browser reload with saved project');
   check(app.contentDocument.title.includes('Published from the browser'), 'Browser reload preserves published pages');
   {
     const reloadedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
     const admin = await request(`${reloadedPrefix}/admin/pages/3/edit/`);
-    check((await admin.text()).includes('id="page-edit-form"'), 'Browser reload restores the project login at its new runtime path');
+    check((await admin.text()).includes('id="page-edit-form"'), 'Browser reload restores the project login at the same application path');
   }
   {
     playground.contentDocument.querySelector('#workspace > a').click();
@@ -199,10 +219,11 @@ try {
     });
     const afterLogout = await request(`${reopenedPrefix}/admin/`);
     check((await afterLogout.text()).includes('id_username'), 'Logout removes the project login');
+    ownerDocument = playground.contentDocument;
     playground.contentWindow.location.reload();
     app = await waitFor(() => {
       const current = playground.contentDocument?.querySelector('#application');
-      return current?.getAttribute('src') && !current.src.includes(reopenedPrefix) && current;
+      return playground.contentDocument !== ownerDocument && current?.getAttribute('src') && current;
     }, 'reopening after logout');
     const loggedOutPrefix = new URL(app.src).pathname.replace(/\/$/, '');
     const afterReload = await request(`${loggedOutPrefix}/admin/`);
@@ -224,20 +245,21 @@ try {
       'Delete project removes its source, media, database and list entry');
     project = (await catalog.create(projectName)).id;
     catalog.db.close();
+    ownerDocument = playground.contentDocument;
     playground.src = `/?project=${project}`;
   }
   let restarted = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
-    return frame?.getAttribute('src') && !new URL(frame.getAttribute('src'), location.origin).pathname.startsWith(`${reopenedPrefix}/`)
+    return playground.contentDocument !== ownerDocument && frame?.getAttribute('src')
       && frame.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'reset to fresh Wagtail baseline');
   check(restarted.contentDocument.title === baselineTitle, 'A fresh project has the original baseline');
-  const resetPrefix = new URL(restarted.src).pathname.replace(/\/$/, '');
+  ownerDocument = playground.contentDocument;
   playground.contentWindow.location.reload();
   restarted = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     const src = frame?.getAttribute('src');
-    return src && !new URL(src, location.origin).pathname.startsWith(`${resetPrefix}/`)
+    return playground.contentDocument !== ownerDocument && src
       && frame.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'persisted reset after browser reload');
   check(restarted.contentDocument.title === baselineTitle, 'The fresh baseline survives a browser reload');

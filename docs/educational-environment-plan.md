@@ -125,7 +125,7 @@ claimed. See `web/vscode/README.md` for build and hosting instructions.
 
 Canonical local routing is `/` for the project list,
 `/vscode/?project=<stable-id>` for a selected workspace, and
-`/app/<runtime-id>/…` for preview requests, all on `playground.localhost:8000`.
+`/app/<project-name>/…` for preview requests, all on `playground.localhost:8000`.
 Creating or selecting a project opens VS Code directly. The worker-owning
 preview launcher uses `/?project=<stable-id>` internally. Experimental routes may
 change without compatibility redirects unless explicitly requested.
