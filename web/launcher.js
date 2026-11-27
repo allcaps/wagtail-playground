@@ -26,7 +26,7 @@ export async function launchProject(selectedProject, catalog, editor = null) {
   const project = selectedProject.id;
   let path = incoming.searchParams.get('path') || '/';
   if (!path.startsWith('/') || path.startsWith('//')) path = '/';
-  const runtimeId = `education-${crypto.randomUUID()}`;
+  const runtimeId = project;
   const prefix = `/app/${runtimeId}`;
   address.value = path;
   const cookies = new RuntimeCookies(prefix);
@@ -96,11 +96,16 @@ export async function launchProject(selectedProject, catalog, editor = null) {
   // Listen before registering the SW; each request carries a one-use reply port.
   navigator.serviceWorker?.addEventListener('message', async ({ data, ports }) => {
     if (data?.type === 'identify-runtime' && ports[0]) {
-      ports[0].postMessage({ runtimeId: runtime.closed ? null : runtimeId });
+      ports[0].postMessage({ runtimeId: runtime.available ? runtimeId : null });
       ports[0].close();
       return;
     }
     if (data?.type !== 'http' || data.runtimeId !== runtimeId || !ports[0]) return;
+    if (!runtime.available) {
+      ports[0].postMessage({ error: 'This project is not ready to serve requests.' });
+      ports[0].close();
+      return;
+    }
     try {
       data.request.headers = data.request.headers.filter(([name]) => name.toLowerCase() !== 'cookie');
       const cookie = cookies.header(data.request.url);
@@ -201,13 +206,15 @@ export async function launchProject(selectedProject, catalog, editor = null) {
     if (!isSecureContext || !('serviceWorker' in navigator)) {
       throw new Error('Service workers require localhost or HTTPS and a supported browser.');
     }
-    cookies.restore(selectedProject.cookies || [], location.origin);
     const info = await runtime.request('init', {}, 90000);
     status.textContent = 'Preparing your Wagtail project…';
     const applicationInfo = await runtime.request('application-init', {
       manifestURL: '/education/manifest.json', prefix, origin: location.origin, project,
       projectName: selectedProject.projectName || 'demoproject',
     }, 300000);
+    // A rejected duplicate owner must not install or remove the active owner's
+    // cookie mirrors now that both owners would use the same URL prefix.
+    if (!applicationInfo.startupError) cookies.restore(selectedProject.cookies || [], location.origin);
     await catalog.markOpened(project);
     restart.disabled = false;
     document.title = `${selectedProject.name} · Wagtail Playground`;

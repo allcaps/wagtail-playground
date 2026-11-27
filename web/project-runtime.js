@@ -8,17 +8,22 @@ export class ProjectRuntime {
     this.onRestart = onRestart;
     this.queue = Promise.resolve();
     this.disposed = false;
+    this.initialized = false;
   }
 
   get closed() { return this.disposed || this.runtime.closed; }
+  get available() { return this.initialized && !this.closed; }
 
   request(type, payload = {}, timeout) {
     const result = this.queue.then(async () => {
       if (this.closed) throw new Error('Runtime stopped. Reload to restart.');
       if (type === 'application-init') {
         this.config = payload;
-        const application = await this.runtime.request(type, payload, timeout);
-        return application.projectCreated ? this.replaceWorker(payload) : application;
+        this.initialized = false;
+        let application = await this.runtime.request(type, payload, timeout);
+        if (application.projectCreated) application = await this.replaceWorker(payload);
+        this.initialized = !application.startupError;
+        return application;
       }
       if (type !== 'management-command') return this.runtime.request(type, payload, timeout);
       if (!['makemigrations', 'migrate', 'check'].includes(payload.command)) {
@@ -28,14 +33,21 @@ export class ProjectRuntime {
 
       // Flush the old filesystem before a new worker restores it. Requests made
       // during replacement run afterwards against the new worker.
-      await this.runtime.request('save-project', {}, 30000);
-      await this.replaceWorker({ ...this.config, management: true });
-      const command = await this.runtime.request('management-command', payload, 90000);
-      const application = command.djangoReady === false
-        ? { startupError: 'Django could not load the saved source. See the management command output.' }
-        : await this.runtime.request('application-start', {}, 90000);
-      await this.onRestart(application);
-      return { ...command, startupError: application.startupError };
+      const previous = this.runtime;
+      try {
+        await this.runtime.request('save-project', {}, 30000);
+        await this.replaceWorker({ ...this.config, management: true });
+        const command = await this.runtime.request('management-command', payload, 90000);
+        const application = command.djangoReady === false
+          ? { startupError: 'Django could not load the saved source. See the management command output.' }
+          : await this.runtime.request('application-start', {}, 90000);
+        this.initialized = !application.startupError;
+        await this.onRestart(application);
+        return { ...command, startupError: application.startupError };
+      } catch (error) {
+        if (this.runtime !== previous) this.initialized = false;
+        throw error;
+      }
     });
     this.queue = result.catch(() => {});
     return result;
