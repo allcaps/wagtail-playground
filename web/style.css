@@ -34,13 +34,17 @@ summary { cursor: pointer; margin-top: 1rem; }
 #workspace > a, #signin-help { margin: .25rem .5rem; }
 #status { margin: 0; padding: .5rem; }
 #status:empty { display: none; }
-#address-form { flex-shrink: 0; }
-#workspace .address-controls { margin: 0; padding: .35rem; align-items: center; border-bottom: 1px solid #ddd; }
-#workspace .address-controls button { padding: .35rem .5rem; }
+#address-form { flex-shrink: 0; min-width: 0; container-type: inline-size; }
+#workspace .address-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; margin: 0; padding: .35rem; align-items: center; border-bottom: 1px solid #ddd; }
+#workspace .address-controls input { box-sizing: border-box; width: 100%; }
+#workspace .address-controls button { padding: .35rem .5rem; white-space: nowrap; }
 #workspace #refresh { display: inline-flex; align-items: center; justify-content: center; }
 #workspace #application { display: block; flex: 1; min-height: 0; border: 0; border-radius: 0; background: white; }
 #workspace #application[hidden] { display: none; }
 #workspace details { flex-shrink: 0; }
 #workspace summary { margin: .2rem .5rem; font-size: .75rem; color: #526565; }
 #workspace details pre { max-height: 35vh; overflow: auto; margin: 0; }
+@container (max-width: 22rem) {
+  #workspace #restart { grid-column: 1 / -1; justify-self: end; }
+}
 @media (max-width: 600px) { main { padding: 1rem; } }

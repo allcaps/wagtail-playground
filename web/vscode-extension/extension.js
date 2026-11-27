@@ -57,7 +57,7 @@ class PlaygroundConnection {
     this.panel.webview.html = `<!doctype html><html><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${config.origin}; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'">
-<style nonce="${nonce}">html,body,iframe{width:100%;height:100%;margin:0;border:0}body{overflow:hidden}</style>
+<style nonce="${nonce}">html,body,iframe{box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;border:0}body{overflow:hidden}iframe{display:block}</style>
 </head><body><iframe id="playground" title="Wagtail Playground" allow="cross-origin-isolated"></iframe>
 <script nonce="${nonce}">
 const api = acquireVsCodeApi();

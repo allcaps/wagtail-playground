@@ -59,7 +59,7 @@ administrator account are initialized in the browser. Sign in with
 [Extend the HomePage model](https://docs.wagtail.org/en/stable/getting_started/tutorial.html#extend-the-homepage-model).
 `HomePage(Page)` has no additional fields yet.
 
-- **Projects** returns to the saved project list. Selecting a project opens
+- **Wagtail Playground** in the editor header returns to the saved project list. Selecting a project opens
   it in a fresh Python interpreter with its saved database and uploads.
 - The **refresh icon** reloads the iframe while retaining the current interpreter
   and login session.

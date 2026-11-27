@@ -33,7 +33,7 @@ python3 serve.py --editor
 Open <http://playground.localhost:8000/> in Chromium. Creating or selecting a
 project opens `/vscode/?project=<project-id>` directly, without starting an extra
 Python worker in the project list. VS Code connects to that project automatically.
-**Projects** above the editor returns to the project list.
+**Wagtail Playground** above the editor returns to the project list.
 
 The preview owner remains available at `/?project=<project-id>` for direct preview
 and runtime checks. Its iframe requests `/app/<runtime-id>/…`. Stable project IDs
