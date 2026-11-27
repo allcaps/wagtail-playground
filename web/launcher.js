@@ -1,4 +1,4 @@
-import { PythonRuntime } from '/runtime.js';
+import { ProjectRuntime } from '/project-runtime.js';
 import { RuntimeCookies } from '/cookies.js';
 import { connectEditorBridge } from '/editor-bridge.js';
 
@@ -35,7 +35,22 @@ export async function launchProject(selectedProject, catalog, editor = null) {
   ownerURL.searchParams.set('path', path);
   ownerURL.searchParams.set('project', project);
   history.replaceState(null, '', ownerURL);
-  const runtime = new PythonRuntime();
+  const runtime = new ProjectRuntime((applicationInfo) => {
+    // Commands replace Python, while the owner URL and editor connection stay.
+    cookies.clear();
+    diagnostics.textContent = JSON.stringify(applicationInfo, null, 2);
+    if (applicationInfo.startupError) {
+      frame.hidden = true;
+      status.textContent = 'Wagtail could not start. Fix the source files and restart the server. See Runtime details for the error.';
+    } else {
+      status.textContent = '';
+      frame.src = prefix + path;
+      frame.hidden = false;
+      refresh.disabled = false;
+      address.disabled = false;
+      go.disabled = false;
+    }
+  });
   const restartURL = new URL('/', location.origin);
   restartURL.searchParams.set('project', project);
   if (editor) {

@@ -7,7 +7,8 @@ Pyodide worker; no local Python application server or remote container is needed
 See the [educational environment implementation plan](docs/educational-environment-plan.md)
 for progress toward source editing in VS Code for the Web and Django management
 commands. Existing project files can be edited and saved across reloads;
-management commands and the full development loop are still in progress.
+`makemigrations`, `migrate` and `check` are available in VS Code. The remaining
+development tools are still in progress.
 
 The [same-site static editor](web/vscode/README.md) runs real VS Code beside the
 Wagtail preview and shares the launcher's saved database, uploads and project
@@ -83,7 +84,32 @@ than silently switching to a temporary project.
 The worker restores database/media storage before startup and saves after every
 completed application request. SQLite connections close before each save, and
 responses wait for persistence. An interrupted operation may not be saved.
-Source currently reloads from the packaged baseline on every launch.
+Source is seeded once from the packaged baseline, then restored from saved
+project storage on later launches.
+
+## Management command demo
+
+In VS Code, open the command palette with **⌘⇧P** (Windows/Linux: **Ctrl+Shift+P**):
+
+- **Wagtail: Make migrations** generates migrations for the saved model changes.
+- **Wagtail: Migrate** applies pending migrations to the saved database.
+- **Wagtail: Check** runs Django's system checks.
+
+Commands save open project files first and show results in the **Wagtail
+Playground** output panel. Each command loads saved code in a fresh interpreter,
+persists generated migrations and database writes, then reloads the preview.
+Sign in again after running a command. The starter is migrated automatically only
+when its database is first created; later migrations require **Wagtail: Migrate**.
+
+For a demo, add `body = RichTextField(blank=True)` to `HomePage` in
+`home/models.py`, import `RichTextField` from `wagtail.fields`, and add
+`FieldPanel("body")` to the page's `content_panels`. Run **Make migrations**, then
+**Migrate**. The new migration appears under `home/migrations/`, and Body becomes
+available in `/admin/pages/3/edit/`. Update the home template to render
+`{{ page.body|richtext }}` with `{% load wagtailcore_tags %}`.
+
+To test commands without VS Code, open `/editor-checks.html?management=1`.
+The native integration check is `.venv/bin/python tests/management_command_checks.py`.
 
 ## Starter packaging
 

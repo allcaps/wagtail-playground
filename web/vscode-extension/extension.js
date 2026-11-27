@@ -109,7 +109,7 @@ frame.src = url.href;
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(vscode.FileSystemError.Unavailable('The editor request timed out.'));
-      }, 30000);
+      }, operation === 'management' || this.commandRunning ? 600000 : 30000);
       this.pending.set(id, { resolve, reject, timer });
       this.panel.webview.postMessage({
         channel: CHANNEL, project: this.config.project, session: this.session,
@@ -177,6 +177,7 @@ exports.activate = function activate(context) {
   const output = vscode.window.createOutputChannel('Wagtail Playground');
   let connection;
   const provider = new ProjectFileSystem(() => connection);
+  let commandRunning = false;
   context.subscriptions.push(output, provider, vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true }));
 
   function attach(config) {
@@ -230,6 +231,47 @@ exports.activate = function activate(context) {
     output.show(true);
     return info;
   }));
+  for (const command of ['makemigrations', 'migrate', 'check']) {
+    context.subscriptions.push(vscode.commands.registerCommand(`wagtail.${command}`, async () => {
+      if (!connection) throw new Error('Connect to a Playground project first.');
+      if (commandRunning) throw new Error('Wait for the current management command to finish.');
+      const current = connection;
+      commandRunning = true;
+      current.commandRunning = true;
+      await vscode.commands.executeCommand('setContext', 'wagtail.commandRunning', true);
+      output.show(true);
+      output.appendLine(`\n$ python manage.py ${command}`);
+      try {
+        for (const document of vscode.workspace.textDocuments) {
+          if (document.isDirty && document.uri.scheme === SCHEME && document.uri.authority === current.config.project) {
+            if (!await document.save()) throw new Error(`Could not save ${document.uri.path}. Command was not run.`);
+          }
+        }
+        const result = await vscode.window.withProgress({
+          location: vscode.ProgressLocation.Notification,
+          title: `Running Django ${command}…`,
+        }, () => current.request('management', command));
+        output.appendLine(result.output || '(No output)');
+        output.appendLine(result.success ? 'Command completed.' : 'Command failed.');
+        if (result.startupError) output.appendLine(`Server could not start:\n${result.startupError}`);
+        else output.appendLine('Server restarted. Sign in again if needed.');
+        provider.changes.fire([{ type: vscode.FileChangeType.Changed,
+          uri: vscode.Uri.from({ scheme: SCHEME, authority: current.config.project, path: '/' }) }]);
+        await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
+        if (!result.success) vscode.window.showErrorMessage(`${command} failed. See the Wagtail Playground output.`);
+        else if (result.startupError) vscode.window.showWarningMessage('Command completed, but Wagtail could not start. See the Wagtail Playground output.');
+        return result;
+      } catch (error) {
+        output.appendLine(`Command failed: ${error.message}`);
+        vscode.window.showErrorMessage(error.message);
+        return { command, success: false, output: error.message };
+      } finally {
+        commandRunning = false;
+        current.commandRunning = false;
+        await vscode.commands.executeCommand('setContext', 'wagtail.commandRunning', false);
+      }
+    }));
+  }
   context.subscriptions.push(vscode.commands.registerCommand('wagtail.verifyConnection', async () => {
     if (!connection) throw new Error('Connect to a Playground project first.');
     const uri = vscode.Uri.from({ scheme: SCHEME, authority: connection.config.project, path: '/home/models.py' });

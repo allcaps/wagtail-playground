@@ -37,7 +37,8 @@ Python worker in the project list. VS Code connects to that project automaticall
 
 The preview owner remains available at `/?project=<project-id>` for direct preview
 and runtime checks. Its iframe requests `/app/<runtime-id>/…`. Stable project IDs
-reopen saved work; temporary runtime IDs identify a particular interpreter.
+reopen saved work; temporary runtime IDs identify the preview owner. Management
+commands can replace its Python interpreter while keeping the same preview URL.
 From a standalone preview, **Open editor (prototype)** saves completed work,
 closes its worker and navigates to `/vscode/` in the same tab.
 
@@ -47,6 +48,12 @@ creation, rename and deletion are not supported yet. Source saves persist to the
 same browser project storage as the database and uploads before VS Code receives
 success. Restart server loads the saved source in a fresh interpreter. An import
 error leaves the source editable so you can fix it and restart again.
+
+The command palette provides **Wagtail: Make migrations**, **Wagtail: Migrate**
+and **Wagtail: Check**, with results in the **Wagtail Playground** output panel.
+Commands save dirty project files and restart Python using the saved source.
+Generated migrations appear in the explorer. Database setup runs automatically
+only for a new project; subsequent migrations require the Migrate command.
 
 Project names and the project lock are shared between the editor and launcher;
 the lock prevents opening the same project concurrently in another tab.

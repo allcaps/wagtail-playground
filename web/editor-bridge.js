@@ -19,14 +19,22 @@ export function connectEditorBridge(runtime, project, config, runtimeId) {
         || typeof message.id !== 'string') return;
     try {
       if (runtime.closed) throw new Error('The Python runtime has stopped. Reconnect the preview.');
-      if (!['info', 'list', 'stat', 'read', 'write'].includes(message.operation)) {
+      if (!['info', 'list', 'stat', 'read', 'write', 'management'].includes(message.operation)) {
         throw new Error('Unsupported project file operation.');
       }
-      const result = message.operation === 'info'
-        ? { runtimeId, project, crossOriginIsolated, origin: location.origin }
-        : await runtime.request('project-files', {
+      if (message.operation === 'management' && !['makemigrations', 'migrate', 'check'].includes(message.path)) {
+        throw new Error('Unsupported management command.');
+      }
+      let result;
+      if (message.operation === 'info') {
+        result = { runtimeId, project, crossOriginIsolated, origin: location.origin };
+      } else if (message.operation === 'management') {
+        result = await runtime.request('management-command', { command: message.path }, 600000);
+      } else {
+        result = await runtime.request('project-files', {
           operation: message.operation, path: message.path, content: message.content,
         });
+      }
       reply({ type: 'response', id: message.id, result });
     } catch (error) {
       reply({ type: 'response', id: message.id, error: error.message });

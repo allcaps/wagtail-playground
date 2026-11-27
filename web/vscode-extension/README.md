@@ -46,6 +46,26 @@ The Wagtail preview opens in the second editor group. Sign in with
 **admin / changeme**. **Wagtail: Show Connection Details** reports the runtime ID
 and isolation status in the Wagtail Playground output channel.
 
+## Management commands
+
+The command palette offers **Wagtail: Make migrations**, **Wagtail: Migrate** and
+**Wagtail: Check**. Each command saves dirty files in the connected project,
+prints stdout/stderr and success/failure to **Wagtail Playground** output, and
+refreshes the explorer so generated migrations appear. Execution is
+noninteractive; a field change requiring a one-off default reports an error
+instead of prompting. Supply a default or adjust the model and run it again.
+
+The owner saves the current workspace before replacing its worker. The new
+interpreter restores source/data, runs the command through `call_command`, saves
+its results and starts the preview. It loads current models without reusing the
+old Django registry. A syntax/import failure leaves the source editable and
+appears in output. Fix it and run the command again. Commands restart the server
+and clear login cookies. They accept no shell commands or arbitrary arguments.
+
+There is no separate preview-pause UI in this demo. Requests arriving while a
+command runs wait in the owner's queue. Full ownership coordination across
+worker replacement is still a later step.
+
 ## Lifecycle and saved data
 
 The webview uses `retainContextWhenHidden`. Switching to another file or hiding
@@ -100,7 +120,9 @@ disable browser security to bypass that prompt.
 ## Checks
 
 Open `/editor-checks.html` on the Playground origin to test worker-backed file
-operations, message handling and the embedded Wagtail frontend. Run
+operations, message handling and the embedded Wagtail frontend. Add
+`?management=1` to test migration generation, application, persistence and error
+recovery through the same bridge. Run
 `node --test tests/*.cjs` from the repository root for message-boundary checks.
 The normal `/wagtail-checks.html` remains the publishing/upload/persistence
 regression suite.

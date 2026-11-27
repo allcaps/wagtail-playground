@@ -53,6 +53,19 @@ test('the editor bridge cannot execute arbitrary worker operations', async () =>
   assert.match(replies.at(-1).message.error, /Unsupported/);
 });
 
+test('the editor bridge forwards only the supported noninteractive management commands', async () => {
+  const { handlers, replies, operations, event } = editorBridge();
+  for (const command of ['makemigrations', 'migrate', 'check']) {
+    await handlers.message({ ...event, data: { ...event.data, operation: 'management', path: command } });
+  }
+  assert.equal(operations.length, 3);
+  assert.equal(operations[0].type, 'management-command');
+  assert.equal(operations[0].payload.command, 'makemigrations');
+  await handlers.message({ ...event, data: { ...event.data, operation: 'management', path: 'shell' } });
+  assert.equal(operations.length, 3);
+  assert.match(replies.at(-1).message.error, /Unsupported management/);
+});
+
 test('stopped workers report disconnection rather than a healthy runtime', async () => {
   const { handlers, replies, runtime, event } = editorBridge();
   runtime.closed = true;

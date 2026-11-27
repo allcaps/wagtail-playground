@@ -1,0 +1,47 @@
+import { PythonRuntime } from '/runtime.js';
+
+// Keep the editor bridge and preview URL while replacing the Python interpreter.
+export class ProjectRuntime {
+  constructor(onRestart, createRuntime = () => new PythonRuntime()) {
+    this.createRuntime = createRuntime;
+    this.runtime = createRuntime();
+    this.onRestart = onRestart;
+    this.queue = Promise.resolve();
+    this.disposed = false;
+  }
+
+  get closed() { return this.disposed || this.runtime.closed; }
+
+  request(type, payload = {}, timeout) {
+    const result = this.queue.then(async () => {
+      if (this.closed) throw new Error('Runtime stopped. Reload to restart.');
+      if (type === 'application-init') this.config = payload;
+      if (type !== 'management-command') return this.runtime.request(type, payload, timeout);
+      if (!['makemigrations', 'migrate', 'check'].includes(payload.command)) {
+        throw new Error('Unsupported management command.');
+      }
+      if (!this.config) throw new Error('Open a project before running management commands.');
+
+      // Flush the old filesystem before a new worker restores it. Requests made
+      // during replacement run afterwards against the new worker.
+      await this.runtime.request('save-project', {}, 30000);
+      this.runtime.close();
+      this.runtime = this.createRuntime();
+      await this.runtime.request('init', {}, 90000);
+      await this.runtime.request('application-init', { ...this.config, management: true }, 300000);
+      const command = await this.runtime.request('management-command', payload, 90000);
+      const application = command.djangoReady === false
+        ? { startupError: 'Django could not load the saved source. See the management command output.' }
+        : await this.runtime.request('application-start', {}, 90000);
+      await this.onRestart(application);
+      return { ...command, startupError: application.startupError };
+    });
+    this.queue = result.catch(() => {});
+    return result;
+  }
+
+  close() {
+    this.disposed = true;
+    this.runtime.close();
+  }
+}

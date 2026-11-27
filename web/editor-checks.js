@@ -32,7 +32,7 @@ function check(condition, description) {
 function request(operation, path, content) {
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error('Editor request timed out.')); }, 30000);
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error('Editor request timed out.')); }, operation === 'management' ? 600000 : 30000);
     pending.set(id, { resolve, reject, timer });
     frame.contentWindow.postMessage({ channel, session, project, type: 'request', id, operation, path, content }, location.origin);
   });
@@ -84,6 +84,38 @@ try {
   check(newRuntime.runtimeId !== info.runtimeId, 'Reopening starts a fresh Python interpreter');
   check(JSON.stringify(await request('read', '/home/models.py')) === JSON.stringify(bytes), 'Source edits survive reopening the project');
   await request('write', '/home/models.py', original);
+  if (new URL(location.href).searchParams.has('management')) {
+    const model = new TextDecoder().decode(new Uint8Array(original)).replace('    pass', '    body = models.TextField(blank=True)');
+    const edited = Array.from(new TextEncoder().encode(model));
+    await request('write', '/home/models.py', edited);
+    const generated = await request('management', 'makemigrations');
+    check(generated.success && generated.output.includes('Add field body'), 'Make migrations uses saved model changes in a fresh interpreter');
+    const migrations = await request('list', '/home/migrations');
+    const migration = migrations.find((entry) => entry.name.startsWith('0003') && entry.name.endsWith('.py'));
+    check(Boolean(migration), 'Generated migration files are exposed in the source workspace');
+    const migrated = await request('management', 'migrate');
+    check(migrated.success && migrated.output.includes('Applying home.0003'), 'Migrate applies the generated migration to the saved database');
+    const checked = await request('management', 'check');
+    check(checked.success && checked.output.includes('no issues'), 'Check reports the current saved project state');
+    const invalid = [...edited, ...new TextEncoder().encode('\ninvalid syntax !!!\n')];
+    await request('write', '/home/models.py', invalid);
+    const failed = await request('management', 'check');
+    check(!failed.success && failed.output.includes('SyntaxError') && failed.startupError, 'Command failures report Python errors without losing the workspace');
+    check(JSON.stringify(await request('read', '/home/models.py')) === JSON.stringify(invalid), 'Source remains editable after a failed management command');
+    await request('write', '/home/models.py', edited);
+    check((await request('management', 'check')).success, 'Fixing source and rerunning a command recovers without resetting');
+    const migrationBytes = await request('read', `/home/migrations/${migration.name}`);
+    const restored = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Reopening project timed out.')), 360000);
+      nextReady = (data) => { clearTimeout(timer); resolve(data); };
+    });
+    frame.contentWindow.location.reload();
+    await restored;
+    check(JSON.stringify(await request('read', `/home/migrations/${migration.name}`)) === JSON.stringify(migrationBytes),
+      'Generated migrations survive a full project reload');
+    const frontend = await frame.contentWindow.fetch(frame.contentDocument.querySelector('#application').src);
+    check(frontend.status === 200, 'The migrated project serves its frontend after reopening');
+  }
 } catch (error) {
   check(false, error.stack || error.message);
 } finally {

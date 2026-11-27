@@ -27,7 +27,7 @@ findings and blockers in `docs/findings.md`, including browser and package versi
 | 2 | VS Code web integration proof | Complete (local static host) |
 | 3 | Saved source workspace and runtime lifecycle | In progress (source persistence) |
 | 4 | VS Code editing connected to the workspace | In progress (browse/edit existing files) |
-| 5 | Django management commands | Not started |
+| 5 | Django management commands | In progress (makemigrations, migrate, check demo) |
 | 6 | Apply changes and recover from errors | Not started |
 | 7 | Download project and complete the tutorial walkthrough | Not started |
 
@@ -222,6 +222,17 @@ errors and reconnect to the same project after runtime replacement.
   debugger or language server is not required for the initial milestone.
 
 ## Phase 5 Django management commands
+
+Implemented out of sequence for a demo: VS Code commands for `makemigrations`,
+`migrate` and `check`, with saved source, fresh interpreters, persistent generated
+migrations/database writes and an output panel. Dirty project files are saved
+first. The preview reconnects after each command, requiring sign-in again.
+A failed Django import leaves source editable for correction. Initial migrations
+run only for a new database; later schema changes require the Migrate command.
+There is no separate pause UI. The demo assumes no competing project owner;
+file/HTTP requests are queued while its worker is replaced. Holding the project
+lock across replacement remains part of Phase 3. Arguments/options,
+`showmigrations` and `startapp` remain open.
 
 Provide VS Code commands or a focused command input with stdout, stderr and clear
 success/failure output. Execute through Django's command machinery inside Pyodide.

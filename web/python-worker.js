@@ -10,6 +10,7 @@ let applicationReady = false;
 let storage;
 let projectFiles;
 let resetting = false;
+let applicationConfig;
 
 async function handle(message) {
   if (message.type === 'init') {
@@ -72,26 +73,28 @@ async function handle(message) {
     const bridge = await fetch('/wsgi_bridge.py');
     if (!bridge.ok) throw new Error('Could not load WSGI bridge.');
     pyodide.runPython(await bridge.text());
-    pyodide.globals.set('config_json', JSON.stringify({
-      directory, entrypoint: manifest.entrypoint, prefix: message.prefix, origin: message.origin,
+    applicationConfig = {
+      directory, project: message.project, entrypoint: manifest.entrypoint, prefix: message.prefix, origin: message.origin,
       dataDirectory: storage?.path,
       sourceDirectory: projectFiles?.root,
-    }));
-    let info;
-    try {
-      info = JSON.parse(pyodide.runPython('initialize_application(config_json)'));
-    } catch (error) {
-      // Keep source available so a learner can fix an import or syntax error.
-      if (!projectFiles) throw error;
-      return { startupError: error.message, storage: { project: message.project, directory: storage.path } };
+    };
+    pyodide.globals.set('config_json', JSON.stringify(applicationConfig));
+    pyodide.runPython("import sys, json\nsys.path.insert(0, json.loads(config_json)['directory'])");
+    if (message.management) return { workspaceReady: true };
+    return startApplication();
+  }
+  if (message.type === 'application-start') return startApplication();
+  if (message.type === 'management-command') {
+    if (!projectFiles || !['makemigrations', 'migrate', 'check'].includes(message.command)) {
+      throw new Error('Unsupported management command.');
     }
-    if (storage) {
-      pyodide.runPython('checkpoint_application()');
-      await storage.synchronize();
-      info.storage = { project: message.project || 'tutorial', directory: storage.path };
-    }
-    applicationReady = true;
-    return info;
+    pyodide.globals.set('command_name', message.command);
+    const result = JSON.parse(pyodide.runPython(
+      "import education_management, json\njson.dumps(education_management.run(json.loads(config_json), command_name))",
+    ));
+    // Generated migrations and database writes must persist before success.
+    await storage.synchronize();
+    return result;
   }
   if (message.type === 'http') {
     if (resetting) throw new Error('Project is resetting.');
@@ -126,6 +129,24 @@ async function handle(message) {
     return null;
   }
   throw new Error(`Unknown worker operation: ${message.type}`);
+}
+
+async function startApplication() {
+  let info;
+  try {
+    info = JSON.parse(pyodide.runPython('initialize_application(config_json)'));
+  } catch (error) {
+    // Keep source available so a learner can fix an import or syntax error.
+    if (!projectFiles) throw error;
+    return { startupError: error.message, storage: { project: applicationConfig.project, directory: storage.path } };
+  }
+  if (storage) {
+    pyodide.runPython('checkpoint_application()');
+    await storage.synchronize();
+    info.storage = { project: applicationConfig.project || 'tutorial', directory: storage.path };
+  }
+  applicationReady = true;
+  return info;
 }
 
 self.onmessage = ({ data }) => {

@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
-def initialize(config):
+def configure(config):
     origin = urlsplit(config["origin"])
     os.environ["PLAYGROUND_PREFIX"] = config["prefix"]
     os.environ["PLAYGROUND_HOST"] = origin.hostname
@@ -18,6 +18,11 @@ def initialize(config):
     if sys.platform == "emscripten":
         # All interpreter operations and WSGI requests are serialized.
         os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+    return origin
+
+
+def initialize(config):
+    origin = configure(config)
 
     import django
     import wagtail
@@ -25,7 +30,8 @@ def initialize(config):
     from django.core.management import call_command
 
     application = get_wsgi_application()
-    call_command("migrate", interactive=False, verbosity=0)
+    if config.get("initializeDatabase", True):
+        call_command("migrate", interactive=False, verbosity=0)
     from django.contrib.auth import get_user_model
     from wagtail.models import Site
 
