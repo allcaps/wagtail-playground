@@ -18,7 +18,7 @@ export class RuntimeCookies {
         return [key.toLowerCase(), rest.length ? rest.join('=') : true];
       }));
       const domain = String(attributes.domain || url.hostname).replace(/^\./, '').toLowerCase();
-      if (domain !== url.hostname) continue; // This proof of concept is host-only.
+      if (domain !== url.hostname) continue; // Project cookies are host-only.
       const path = String(attributes.path || url.pathname.slice(0, url.pathname.lastIndexOf('/') + 1));
       // Cookies must stay within this virtual application's URL space.
       const scopedPath = path === this.prefix || path.startsWith(`${this.prefix}/`) ? path : `${this.prefix}/`;

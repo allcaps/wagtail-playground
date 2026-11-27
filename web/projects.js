@@ -3,8 +3,7 @@ import { ProjectCatalog } from '/project-catalog.js';
 const catalog = new ProjectCatalog();
 const incoming = new URL(location.href);
 const applicationPath = incoming.pathname.match(/^\/app\/[^/]+(\/.*)?$/);
-const legacyTutorial = incoming.searchParams.get('example') === 'education';
-const projectID = incoming.searchParams.get('project') || (legacyTutorial ? 'tutorial' : null);
+const projectID = incoming.searchParams.get('project');
 const error = document.querySelector('#projects-error');
 const form = document.querySelector('#create-project');
 const create = document.querySelector('#create');
@@ -82,7 +81,6 @@ try {
     if (applicationPath) {
       document.querySelector('#projects-intro').textContent = 'Choose a project to open this application path.';
     }
-    await catalog.discoverSavedProjects();
     await showProjects();
     create.disabled = false;
     form.addEventListener('submit', async (event) => {
@@ -102,7 +100,6 @@ try {
     window.addEventListener('pageshow', async (event) => {
       if (!event.persisted) return;
       try {
-        await catalog.discoverSavedProjects();
         await showProjects();
         create.disabled = false;
       } catch (failure) {

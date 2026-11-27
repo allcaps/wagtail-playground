@@ -16,7 +16,7 @@ function editorBridge() {
   const config = { origin: 'https://editor.test', session: '00000000-0000-4000-8000-000000000000' };
   context.connectEditorBridge(runtime, 'lesson', config, 'education-runtime');
   const event = { source: parent, origin: config.origin, data: {
-    channel: 'wagtail-editor-proof-v1', project: 'lesson', session: config.session,
+    channel: 'wagtail-editor-v1', project: 'lesson', session: config.session,
     type: 'request', id: 'one', operation: 'read', path: '/home/models.py',
   } };
   return { context, runtime, window, handlers, replies, operations, event };

@@ -205,7 +205,8 @@ export async function launchProject(selectedProject, catalog, editor = null) {
     const info = await runtime.request('init', {}, 90000);
     status.textContent = 'Preparing your Wagtail project…';
     const applicationInfo = await runtime.request('application-init', {
-      manifestURL: '/examples/education/manifest.json', prefix, origin: location.origin, project,
+      manifestURL: '/education/manifest.json', prefix, origin: location.origin, project,
+      projectName: selectedProject.projectName || 'demoproject',
     }, 300000);
     await catalog.markOpened(project);
     restart.disabled = false;

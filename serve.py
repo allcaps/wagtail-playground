@@ -30,7 +30,7 @@ class StaticHandler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--editor", action="store_true", help="Enable headers for the VS Code integration proof.")
+    parser.add_argument("--editor", action="store_true", help="Enable isolation headers for the VS Code editor.")
     args = parser.parse_args()
     StaticHandler.editor = args.editor
     directory = Path(__file__).parent / "web"

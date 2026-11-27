@@ -4,32 +4,36 @@ import io
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-EDUCATIONAL = os.environ.get("WAGTAIL_EXAMPLE") == "education"
-if not EDUCATIONAL:
-    sys.path[:0] = [str(ROOT / "demosite"), str(ROOT / "playground/wagtail")]
 
 
-class WagtailExampleTests(unittest.TestCase):
+class WagtailChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temporary = tempfile.TemporaryDirectory()
         os.environ["DEMO_DATABASE"] = str(Path(cls.temporary.name) / "db.sqlite3")
         os.environ["DEMO_MEDIA_ROOT"] = str(Path(cls.temporary.name) / "media")
-        config = {"prefix": "/app/wagtail-test", "origin": "http://localhost:8000"}
-        if EDUCATIONAL:
-            directory = Path(cls.temporary.name) / "application"
-            with ZipFile(ROOT / "web/examples/education/application.zip") as archive:
-                archive.extractall(directory)
-            sys.path.insert(0, str(directory))
-            from education_bootstrap import initialize
-            config["directory"] = str(directory)
-        else:
-            from wagtail_bootstrap import initialize
+        directory = Path(cls.temporary.name) / "runtime"
+        with ZipFile(ROOT / "web/education/runtime.zip") as archive:
+            archive.extractall(directory)
+        sys.path.insert(0, str(directory))
+        from education_bootstrap import create_project, initialize
+        config = {
+            "prefix": "/app/wagtail-test", "origin": "http://localhost:8000",
+            "directory": str(directory), "dataDirectory": cls.temporary.name,
+            "sourceDirectory": str(Path(cls.temporary.name) / "source"),
+            "projectName": "native_wagtail_check",
+        }
+        source = Path(config["sourceDirectory"])
+        source.mkdir()
+        subprocess.run([sys.executable, "-m", "wagtail.bin.wagtail", "start", config["projectName"], str(source)],
+                       cwd=cls.temporary.name, check=True)
+        create_project(config)
         initialize(config)
 
     @classmethod

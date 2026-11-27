@@ -8,7 +8,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   const match = url.pathname.match(/^\/app\/([^/]+)(\/.*)?$/);
-  if (!match) return; // Launcher, examples, CSS and CDN downloads use the network.
+  if (!match) return; // Launcher, editor, CSS and CDN downloads use the network.
 
   // A top-level application URL needs an owner page, even with an installed SW.
   // The static host must also serve index.html here for an unregistered first visit.

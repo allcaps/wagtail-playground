@@ -32,20 +32,4 @@ export class ProjectStorage {
     });
   }
 
-  async clear() {
-    const removeContents = (directory) => {
-      for (const name of this.FS.readdir(directory)) {
-        if (name === '.' || name === '..') continue;
-        const path = `${directory}/${name}`;
-        if (this.FS.isDir(this.FS.lstat(path).mode)) {
-          removeContents(path);
-          this.FS.rmdir(path);
-        } else {
-          this.FS.unlink(path);
-        }
-      }
-    };
-    removeContents(this.path);
-    await this.synchronize();
-  }
 }

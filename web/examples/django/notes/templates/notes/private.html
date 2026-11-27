@@ -1,7 +1,0 @@
-{% load static %}
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<link rel="stylesheet" href="{% static 'notes/style.css' %}"><title>Your account</title>
-<main><h1>Your account</h1><p id="signed-in">Signed in as {{ user.username }}.</p>
-<a href="{% url 'home' %}">Notes</a> · <a href="{% url 'admin:index' %}">Django admin</a>
-<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Log out</button></form>
-</main></html>

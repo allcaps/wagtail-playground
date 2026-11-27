@@ -46,32 +46,6 @@ test('storage failures are reported instead of claiming a successful save', asyn
   await assert.rejects(storage.synchronize(), /Could not save project data: Quota exceeded/);
 });
 
-test('reset removes source, database and nested media files then commits their deletion', async () => {
-  const { storage, FS, calls } = projectStorage();
-  const root = storage.path;
-  const entries = {
-    [root]: ['.', '..', 'db.sqlite3', 'media', 'source'],
-    [`${root}/media`]: ['.', '..', 'image.png'],
-    [`${root}/source`]: ['.', '..', 'home'],
-    [`${root}/source/home`]: ['.', '..', 'models.py'],
-  };
-  FS.readdir = (path) => entries[path];
-  FS.lstat = (path) => ({ mode: path in entries ? 'directory' : 'file' });
-  FS.isDir = (mode) => mode === 'directory';
-  FS.unlink = (path) => calls.push(['unlink', path]);
-  FS.rmdir = (path) => calls.push(['rmdir', path]);
-  await storage.clear();
-  assert.deepEqual(calls, [
-    ['unlink', `${root}/db.sqlite3`],
-    ['unlink', `${root}/media/image.png`],
-    ['rmdir', `${root}/media`],
-    ['unlink', `${root}/source/home/models.py`],
-    ['rmdir', `${root}/source/home`],
-    ['rmdir', `${root}/source`],
-    ['sync', false],
-  ]);
-});
-
 test('project IDs cannot escape their storage directory', () => {
   const { context, FS } = projectStorage();
   assert.throws(() => new context.ProjectStorage(FS, 'educational', '../other'), /Project identifiers/);

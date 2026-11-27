@@ -1,6 +1,6 @@
 /* Browser extension: only the VS Code require shim and browser APIs are used. */
 const vscode = require('vscode');
-const CHANNEL = 'wagtail-editor-proof-v1';
+const CHANNEL = 'wagtail-editor-v1';
 const SCHEME = 'wagtail-playground';
 
 class PlaygroundConnection {
@@ -272,24 +272,6 @@ exports.activate = function activate(context) {
       }
     }));
   }
-  context.subscriptions.push(vscode.commands.registerCommand('wagtail.verifyConnection', async () => {
-    if (!connection) throw new Error('Connect to a Playground project first.');
-    const uri = vscode.Uri.from({ scheme: SCHEME, authority: connection.config.project, path: '/home/models.py' });
-    const document = await vscode.workspace.openTextDocument(uri);
-    await vscode.window.showTextDocument(document, vscode.ViewColumn.One);
-    connection.panel.reveal(vscode.ViewColumn.Two, true);
-    const marker = `# Saved from VS Code at ${new Date().toISOString()}\n`;
-    const edit = new vscode.WorkspaceEdit();
-    edit.insert(uri, new vscode.Position(document.lineCount, 0), marker);
-    if (!await vscode.workspace.applyEdit(edit) || !await document.save()) throw new Error('VS Code could not save the project file.');
-    const saved = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-    if (!saved.includes(marker.trim())) throw new Error('The worker did not return the saved source contents.');
-    const info = await connection.request('info');
-    output.appendLine(`PASS VS Code opened, edited, saved and reread home/models.py in runtime ${info.runtimeId}`);
-    vscode.window.showInformationMessage('Editor connection verified: the Python worker returned your saved source edit.');
-    return { ...info, saved };
-  }));
-
   const config = context.globalState.get('connection');
   if (config && vscode.workspace.workspaceFolders?.some((folder) => folder.uri.scheme === SCHEME && folder.uri.authority === config.project)) {
     attach(config);

@@ -1,4 +1,4 @@
-"""Buffered WSGI transport, shared by the plain WSGI and Django examples."""
+"""Buffered WSGI transport between the browser and Django."""
 
 import importlib
 import io

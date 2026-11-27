@@ -1,5 +1,13 @@
 const DATABASE = 'wagtail-educational-projects';
 const STORAGE_PREFIX = '/saved-projects/educational-demoproject-v1/';
+const RESERVED_NAMES = new Set([
+  'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class',
+  'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global',
+  'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise',
+  'return', 'try', 'while', 'with', 'yield', 'home', 'search', 'django', 'wagtail',
+  'pyodide', 'micropip', 'education_bootstrap', 'education_settings', 'education_urls',
+  'education_management',
+]);
 
 // Project names and dates are separate from each project's IDBFS files.
 export class ProjectCatalog {
@@ -32,27 +40,33 @@ export class ProjectCatalog {
 
   async create(name) {
     name = name.trim();
-    if (!name || name.length > 80) throw new Error('Enter a project name of 1 to 80 characters.');
-    const project = { id: crypto.randomUUID(), name, createdAt: Date.now(), lastOpened: null };
-    await this.transaction('readwrite', (store) => store.add(project));
-    return project;
+    if (!/^[a-z_][a-z0-9_]{0,79}$/.test(name) || RESERVED_NAMES.has(name)) {
+      throw new Error('Use a Python project name: lowercase letters, digits and underscores, starting with a letter or underscore. Python keywords and reserved app names are not allowed.');
+    }
+    const project = { id: name, name, projectName: name, createdAt: Date.now(), lastOpened: null };
+    // One write transaction keeps concurrent creation and legacy display names unique.
+    return new Promise((resolve, reject) => {
+      const transaction = this.db.transaction('projects', 'readwrite');
+      const store = transaction.objectStore('projects');
+      let duplicate = false;
+      const request = store.getAll();
+      request.onsuccess = () => {
+        duplicate = request.result.some((saved) => saved.id === name || saved.name === name);
+        if (duplicate) transaction.abort();
+        else store.add(project);
+      };
+      transaction.oncomplete = () => resolve(project);
+      transaction.onabort = () => reject(duplicate
+        ? new Error(`A project named “${name}” already exists.`)
+        : transaction.error || new Error('Could not create the project.'));
+    });
   }
 
   async remember(id) {
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) throw new Error('This project link has an invalid project ID.');
-    // One transaction prevents a legacy link from overwriting a named project.
-    return new Promise((resolve, reject) => {
-      const transaction = this.db.transaction('projects', 'readwrite');
-      const store = transaction.objectStore('projects');
-      const request = store.get(id);
-      let project;
-      request.onsuccess = () => {
-        project = request.result || { id, name: id, createdAt: Date.now(), lastOpened: null };
-        if (!request.result) store.add(project);
-      };
-      transaction.oncomplete = () => resolve(project);
-      transaction.onabort = () => reject(transaction.error || new Error('Could not save the project list.'));
-    });
+    const project = await this.transaction('readonly', (store) => store.get(id));
+    if (!project) throw new Error('Project not found. Create it from the project list first.');
+    return project;
   }
 
   async markOpened(id) {
@@ -100,14 +114,4 @@ export class ProjectCatalog {
     });
   }
 
-  async discoverSavedProjects() {
-    // IDBFS names its database after its mount. Import only educational baselines.
-    if (!indexedDB.databases) return;
-    const databases = await indexedDB.databases();
-    for (const database of databases) {
-      if (!database.name?.startsWith(STORAGE_PREFIX)) continue;
-      const id = database.name.slice(STORAGE_PREFIX.length);
-      if (/^[a-zA-Z0-9_-]{1,80}$/.test(id)) await this.remember(id);
-    }
-  }
 }

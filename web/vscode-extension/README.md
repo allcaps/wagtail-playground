@@ -3,8 +3,8 @@
 The browser extension runs VS Code and Wagtail side by side. Its
 `FileSystemProvider` exposes the generated starter source, including nested
 folders, templates and settings. Existing files are editable. Saves reach the
-live Python worker and wait for browser storage to finish. Source is seeded
-once and restored on reopening; a newer baseline never overwrites learner edits.
+live Python worker and wait for browser storage to finish. Source is generated
+once with `wagtail start PROJECTNAME` and restored on reopening; a newer baseline never overwrites learner edits.
 Creating, renaming and deleting files are not supported yet.
 
 For the verified shared-storage layout, use the
@@ -15,10 +15,10 @@ for extension debugging.
 
 ## Run the local workbench
 
-From the repository root, build the starter and start the static Playground server:
+From the repository root, build the runtime bundle and start the static Playground server:
 
 ```sh
-python3 scripts/package_education.py
+python3 scripts/package_runtime.py
 python3 serve.py --editor
 ```
 
@@ -36,11 +36,10 @@ The extension itself has no runtime dependencies or build step.
 
 1. Open `http://localhost:3000/` in Chromium.
 2. Run **Wagtail: Connect to Playground Project** from the Command Palette.
-3. Enter a test URL such as `http://localhost:8000/?project=editor-proof`.
-4. VS Code opens a `wagtail-playground://editor-proof/` workspace. The first
+3. Create a named project at the Playground first, then enter its project URL.
+4. VS Code opens a `wagtail-playground://my_tutorial/` workspace. The first
    folder opening reloads its extension host. Wait for Wagtail startup.
-5. Edit `home/models.py` or `home/templates/home/home_page.html` and save. Use **Wagtail: Verify Editor Connection** to edit,
-   save and reread the file through VS Code's document and filesystem APIs.
+5. Edit `home/models.py` or `home/templates/home/home_page.html` and save.
 
 The Wagtail preview opens in the second editor group. Sign in with
 **admin / changeme**. **Wagtail: Show Connection Details** reports the runtime ID
@@ -78,19 +77,9 @@ remains available for correction in VS Code.
 Clean editor buffers receive change notifications when a new runtime connects.
 Save pending edits before closing or reconnecting the workspace.
 
-The embedded storage partition can differ from the standalone launcher's, even
-with the same origin and project ID. In the tested localhost topology, publishing
-inside VS Code survived reconnect and workbench reload, but opening the same ID
-at the standalone launcher showed a separate baseline. Web Locks are partitioned
-too; do not rely on the standalone project's lock to protect embedded data.
-Use a dedicated test project for this prototype. No saved standalone project is
-migrated or erased.
-
-The same-site static editor resolves this boundary locally using
-`playground.localhost:8000` and its generated webview/worker subdomains. Its
-launcher and editor share the project name, database, media and exclusive lock.
-Use that layout for learner source work. Public HTTPS deployment still needs
-wildcard DNS/TLS and hosting-header verification.
+Use `playground.localhost:8000` consistently. The static editor, generated VS
+Code subdomains and preview owner must stay on the same site to share browser
+storage and project locks. See the [static editor hosting instructions](../vscode/README.md).
 
 ## Headers and message boundaries
 
@@ -111,12 +100,6 @@ links and special files are rejected. Packages, browser bootstrap modules,
 database and media are outside the editable workspace. This bridge does not
 accept arbitrary Python code.
 
-The official `vscode.dev` sideload route is available through **Developer: Install
-Extension from Location…** with the extension directory URL and the required
-CORS/CORP headers. In this session, requests to localhost waited for Chrome's
-local-network permission, so vscode.dev embedding was not verified. Do not
-disable browser security to bypass that prompt.
-
 ## Checks
 
 Open `/editor-checks.html` on the Playground origin to test worker-backed file
@@ -127,18 +110,8 @@ recovery through the same bridge. Run
 The normal `/wagtail-checks.html` remains the publishing/upload/persistence
 regression suite.
 
-The extension also includes a browser integration runner:
-
-```sh
-npm --prefix web/vscode-extension run test:web -- --coi
-```
-
-Stop the interactive workbench first so the test runner can use port 3000.
-The runner requires a running Playground server on port 8000. It checks loading
-the extension, saving through the real editor and retaining the runtime when
-showing the preview. The interactive commands were verified in VS Code 1.148.0
-(commit `661626d0e72f97806550790a98fb87116c9db825`) with Chromium 158 and isolation
-enabled. The automated VS Code test runner has not been executed in this sandbox.
+The browser checks cover the real owner/worker bridge. The VS Code editor and
+command palette were also tested interactively with the static workbench.
 
 References: [web extensions](https://code.visualstudio.com/api/extension-guides/web-extensions),
 [filesystem API](https://code.visualstudio.com/api/extension-guides/virtual-documents#file-system-api),

@@ -1,6 +1,9 @@
 import os
+from importlib import import_module
 
-from demoproject.settings.base import *
+PLAYGROUND_PROJECT_NAME = os.environ["PLAYGROUND_PROJECT_NAME"]
+base = import_module(f"{PLAYGROUND_PROJECT_NAME}.settings.base")
+globals().update({name: value for name, value in vars(base).items() if name.isupper()})
 
 PREFIX = os.environ.get("PLAYGROUND_PREFIX", "")
 DEBUG = True

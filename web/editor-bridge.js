@@ -1,4 +1,4 @@
-const CHANNEL = 'wagtail-editor-proof-v1';
+const CHANNEL = 'wagtail-editor-v1';
 
 // This bridge is opt-in and accepts messages only from the embedding webview.
 export function connectEditorBridge(runtime, project, config, runtimeId) {

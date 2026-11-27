@@ -25,7 +25,7 @@ npm --prefix web/vscode-extension start -- --coi
 Then, from the repository root:
 
 ```sh
-python3 scripts/package_education.py
+python3 scripts/package_runtime.py
 python3 scripts/build_editor.py
 python3 serve.py --editor
 ```
@@ -39,7 +39,7 @@ The preview owner remains available at `/?project=<project-id>` for direct previ
 and runtime checks. Its iframe requests `/app/<runtime-id>/…`. Stable project IDs
 reopen saved work; temporary runtime IDs identify the preview owner. Management
 commands can replace its Python interpreter while keeping the same preview URL.
-From a standalone preview, **Open editor (prototype)** saves completed work,
+From a standalone preview, **Open editor** saves completed work,
 closes its worker and navigates to `/vscode/` in the same tab.
 
 The explorer exposes the generated starter source, including `home/models.py`,

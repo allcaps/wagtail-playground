@@ -31,7 +31,7 @@ function serviceWorker(windows = []) {
 
 test('launcher assets and foreign origins are never intercepted', () => {
   const dispatch = serviceWorker();
-  for (const path of ['/', '/index.html', '/python-worker.js', '/examples/http.py', '/style.css', '/phase-1/']) {
+  for (const path of ['/', '/index.html', '/python-worker.js', '/education/manifest.json', '/style.css', '/vscode/']) {
     assert.equal(dispatch(path), undefined);
   }
   assert.equal(dispatch('/app/id/', { url: 'https://cdn.example/app/id/' }), undefined);

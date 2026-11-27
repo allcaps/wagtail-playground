@@ -1,29 +1,55 @@
 {
-  "name": "wagtail-playground-proof",
+  "name": "wagtail-playground",
   "displayName": "Wagtail Playground",
   "description": "Edit the saved Wagtail project in a browser-only workspace.",
   "publisher": "wagtail-playground",
   "version": "0.1.0",
-  "engines": { "vscode": "^1.95.0" },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
   "browser": "./extension.js",
-  "activationEvents": ["onFileSystem:wagtail-playground", "onStartupFinished"],
+  "activationEvents": [
+    "onFileSystem:wagtail-playground",
+    "onStartupFinished"
+  ],
   "capabilities": {
     "virtualWorkspaces": true,
-    "untrustedWorkspaces": { "supported": true }
+    "untrustedWorkspaces": {
+      "supported": true
+    }
   },
   "contributes": {
     "commands": [
-      { "command": "wagtail.connect", "title": "Wagtail: Connect to Playground Project" },
-      { "command": "wagtail.preview", "title": "Wagtail: Show or Reconnect Preview" },
-      { "command": "wagtail.connectionInfo", "title": "Wagtail: Show Connection Details" },
-      { "command": "wagtail.verifyConnection", "title": "Wagtail: Verify Editor Connection" },
-      { "command": "wagtail.makemigrations", "title": "Wagtail: Make migrations", "enablement": "!wagtail.commandRunning" },
-      { "command": "wagtail.migrate", "title": "Wagtail: Migrate", "enablement": "!wagtail.commandRunning" },
-      { "command": "wagtail.check", "title": "Wagtail: Check", "enablement": "!wagtail.commandRunning" }
+      {
+        "command": "wagtail.connect",
+        "title": "Wagtail: Connect to Playground Project"
+      },
+      {
+        "command": "wagtail.preview",
+        "title": "Wagtail: Show or Reconnect Preview"
+      },
+      {
+        "command": "wagtail.connectionInfo",
+        "title": "Wagtail: Show Connection Details"
+      },
+      {
+        "command": "wagtail.makemigrations",
+        "title": "Wagtail: Make migrations",
+        "enablement": "!wagtail.commandRunning"
+      },
+      {
+        "command": "wagtail.migrate",
+        "title": "Wagtail: Migrate",
+        "enablement": "!wagtail.commandRunning"
+      },
+      {
+        "command": "wagtail.check",
+        "title": "Wagtail: Check",
+        "enablement": "!wagtail.commandRunning"
+      }
     ]
   },
   "scripts": {
-    "start": "npx --yes @vscode/test-web@0.0.81 --quality stable --commit 661626d0e72f97806550790a98fb87116c9db825 --browser none --extensionDevelopmentPath=.",
-    "test:web": "npx --yes @vscode/test-web@0.0.81 --quality stable --commit 661626d0e72f97806550790a98fb87116c9db825 --extensionDevelopmentPath=. --extensionTestsPath=./tests.js"
+    "start": "npx --yes @vscode/test-web@0.0.81 --quality stable --commit 661626d0e72f97806550790a98fb87116c9db825 --browser none --extensionDevelopmentPath=."
   }
 }

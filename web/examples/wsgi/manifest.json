@@ -1,5 +1,0 @@
-{
-  "entrypoint": "app",
-  "packages": [],
-  "files": ["app.py"]
-}

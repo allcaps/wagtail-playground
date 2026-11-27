@@ -6,7 +6,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from wagtail_bootstrap import configure
+from education_bootstrap import configure
 
 
 def run(config, command):
@@ -18,7 +18,7 @@ def run(config, command):
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         try:
             sys.path.insert(0, str(Path(config["sourceDirectory"])))
-            configure({**config, "settingsModule": "education_settings"})
+            configure(config)
             import django
             from django.core.management import call_command
 

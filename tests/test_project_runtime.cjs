@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-function projectRuntime({ saveError, success = true, startupError, djangoReady = true } = {}) {
+function projectRuntime({ saveError, success = true, startupError, djangoReady = true, projectCreated = false } = {}) {
   const calls = [];
   const workers = [];
   const context = vm.createContext({});
@@ -18,6 +18,7 @@ function projectRuntime({ saveError, success = true, startupError, djangoReady =
       async request(type, payload) {
         calls.push({ id, type, payload });
         if (type === 'save-project' && saveError) throw new Error(saveError);
+        if (type === 'application-init' && id === 0 && projectCreated) return { projectCreated: true };
         if (type === 'management-command') return { command: payload.command, success, djangoReady, output: 'Django output' };
         if (type === 'application-start') return { startupError };
         return {};
@@ -47,6 +48,16 @@ test('management commands flush saved work, use fresh models and refresh the pre
   ]);
   assert.equal(calls[5].payload.management, true);
   assert.equal(calls[5].payload.project, 'lesson');
+});
+
+test('Wagtail project generation is followed by a clean interpreter before Django startup', async () => {
+  const { runtime, calls, workers } = projectRuntime({ projectCreated: true });
+  await runtime.request('application-init', { project: 'my_lesson', projectName: 'my_lesson' });
+  assert.deepEqual(calls.map(({ id, type }) => [id, type]), [
+    [0, 'application-init'], [0, 'close'], [1, 'init'], [1, 'application-init'],
+  ]);
+  assert.equal(workers[0].closed, true);
+  assert.equal(calls.at(-1).payload.projectName, 'my_lesson');
 });
 
 test('persistence failures retain the old interpreter instead of discarding unsaved work', async () => {

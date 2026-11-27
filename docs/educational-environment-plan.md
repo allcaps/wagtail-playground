@@ -4,7 +4,7 @@ Build a browser-only environment where a learner edits a standard Wagtail projec
 in VS Code for the Web, runs Django management commands, and previews the result
 without a local Python installation or a remote application container.
 
-Start from a fresh default starter generated with `wagtail start demoproject`.
+Start from a fresh default starter generated with `wagtail start PROJECTNAME`.
 Prepare its initial database and administrator so the learner can begin at
 [Extend the HomePage model](https://docs.wagtail.org/en/stable/getting_started/tutorial.html#extend-the-homepage-model).
 The first complete learning milestone is adding the body field, generating and
@@ -33,7 +33,7 @@ findings and blockers in `docs/findings.md`, including browser and package versi
 | 7 | Download project and complete the tutorial walkthrough | Not started |
 
 Work incrementally. Keep each phase demonstrable before starting the next, and
-retain the existing Python, WSGI, Django and Wagtail examples as regression cases.
+retain shared runtime/transport tests and current Wagtail browser checks.
 
 ## Architecture and behavior
 
@@ -46,7 +46,7 @@ retain the existing Python, WSGI, Django and Wagtail examples as regression case
   whose exact hosting arrangement is proven in Phase 2.
 - Keep the WSGI transport framework-agnostic. Put browser settings and initialization
   outside the learner's standard project source. Reuse Django/Wagtail APIs.
-- Initialize source and data from the packaged baseline once. Subsequent launches
+- Generate source with the pinned Wagtail start command once. Subsequent launches
   restore saved work without overwriting edits or generated migrations.
 - Distinguish saving a file from applying code. Save acknowledges persisted source;
   Apply changes starts a fresh interpreter using that source and retained data.
@@ -66,46 +66,38 @@ Already implemented and validated:
   lock, server restart and confirmed project deletion.
 - Iframe path navigation and runtime-local links that retain the current worker.
 
-Source editing, generated-file persistence, management-command controls and VS
-Code integration are not implemented yet.
+Source editing, generated-file persistence, management commands and VS Code
+integration now build on this foundation; see the phase statuses above.
 
 ## Phase 1 Fresh default tutorial starter
 
-Implemented and verified in Chromium 158. Open `/` to create or select a project.
-The generated starter is in `demoproject/`; build its archive using
-`python3 scripts/package_education.py`. Browser configuration lives in
-`playground/education/`, with the shared Wagtail bootstrap kept outside the
-learner tree. See `docs/findings.md` for verification results.
+Implemented and verified in Chromium 158. The project chooser requires unique
+lowercase Python-compatible names. New names are also workspace IDs and Django package
+names, for example `/vscode/?project=my_tutorial`. Validation rejects keywords,
+reserved app names and duplicates, including concurrent creation. Previously saved
+projects remain under their existing IDs and keep their source.
 
-The educational launcher now lists named projects stored in a separate IndexedDB
-catalog. New projects use immutable IDs; existing educational IDBFS projects are
-discovered without changing their data. Reset retains the name and project ID.
-Proof-of-concept examples remain at `/poc.html` for regression checks and are
-absent from the educational launcher.
-
-Generate a new project using the pinned Wagtail version and its default template:
+Build the browser integration bundle with `python3 scripts/package_runtime.py`.
+It contains only `playground/education/` modules. On first launch, the pinned
+Wagtail package generates the default starter in Pyodide using the chosen name:
 
 ```sh
-wagtail start demoproject
+wagtail start PROJECTNAME
 ```
 
-Do not copy or rename `demosite`, use Bakerydemo, pre-add tutorial models, or use
-a custom starter template. Preserve the generated `demoproject/` tree, including
-`manage.py`, requirements, settings, home/search apps, templates and migrations.
-Keep browser configuration in a separate overlay and update packaging to include
-the full learner source tree.
-
-Create a separate educational baseline and storage namespace. Preserve existing
-demos and their saved projects; do not silently load or erase their databases.
-Record the Wagtail/Django versions used to generate and run the starter. Initially
-retain the working pinned runtime dependencies instead of upgrading them.
+The generator runs in a short-lived worker because Django's startproject command
+configures Django's app registry. After saving the complete source, a fresh worker
+loads the real project settings. Subsequent launches never regenerate saved source.
+Browser settings and URLs remain outside the learner tree. The old examples,
+checked-in starter trees and their launchers have been removed.
 
 **Acceptance checks**
 
-- The learner sees the default project structure and `HomePage(Page): pass`.
-- First launch applies the starter migrations and creates the demo administrator.
-- The welcome page and admin work through the existing browser transport.
-- Reset restores this exact starter and initialized database.
+- The learner sees their named project package and `HomePage(Page): pass`.
+- First launch applies starter migrations and creates the demo administrator.
+- The welcome page and admin use the browser transport.
+- Names are unique and usable directly as saved project identifiers.
+- Reopening preserves edits and migrations; deletion removes source, data and cookies.
 
 ## Phase 2 VS Code web integration proof
 
@@ -166,7 +158,7 @@ Python application-server dependency for learners.
 
 ## Phase 3 Saved source workspace and runtime lifecycle
 
-Implemented: seed the source tree once into saved project storage, use it for
+Implemented: generate the source tree once into saved project storage, use it for
 Django startup, expose nested list/stat/read/write operations, and persist edits
 before acknowledging saves. Source remains editable if Django fails to import.
 The existing Restart server loads saved code. Delete project removes the saved
@@ -175,7 +167,7 @@ Create/rename/delete and moving ownership across worker transitions remain open.
 
 Extend the saved project to include editable source, generated migration files,
 database and media. Keep runtime dependencies and browser configuration outside
-the learner's writable tree. Seed missing new projects from the baseline; do not
+the learner's writable tree. Generate missing new projects with Wagtail start; do not
 merge a new baseline over an existing learner project automatically.
 
 Expose project-scoped file operations for listing, stat, reading, writing,
@@ -309,7 +301,7 @@ project with the documented compatible dependencies.
 - Automated browser/extension tests cover saves, generated files, commands,
   apply/recovery, persistence, project isolation and deletion.
 - Validate the chosen deployment on HTTPS static hosting and record required
-  headers and browser versions. Retain earlier example regressions.
+  headers and browser versions. Retain shared transport and current environment regressions.
 - Document extension installation, supported commands, persistence/deletion behavior
   and remaining browser limitations. Public extension publication or hosting
   changes are follow-up actions, not automatic side effects of implementation.

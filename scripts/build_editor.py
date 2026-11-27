@@ -1,4 +1,4 @@
-"""Prepare the downloaded VS Code web build for a same-site static hosting proof."""
+"""Prepare the downloaded VS Code web build for same-site static hosting."""
 
 import argparse
 import json

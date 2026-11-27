@@ -6,12 +6,7 @@
 __pycache__/
 *.py[cod]
 .DS_Store
-/web/examples/django/db.sqlite3
-/web/examples/wagtail/application.zip
-/web/examples/education/application.zip
-/demoproject/*.sqlite3*
-/demoproject/media/
-/demoproject/static/
 .vscode-test-web/
 /web/vscode/vendor/
 /web/vscode/build-info.json
+/web/education/runtime.zip

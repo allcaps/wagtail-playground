@@ -27,10 +27,9 @@ async function waitFor(read, description, timeout = 300000) {
 }
 
 try {
-  const example = new URL(location.href).searchParams.get('example') === 'wagtail' ? 'wagtail' : 'education';
-  const projectName = `Lesson ${crypto.randomUUID()}`;
-  let project = `checks-${crypto.randomUUID()}`;
-  if (example === 'education') {
+  const projectName = `lesson_${crypto.randomUUID().replaceAll('-', '')}`;
+  let project;
+  {
     // These checks exercise the preview transport directly. The project picker
     // opens VS Code by default; editor routing is checked separately.
     const catalog = new ProjectCatalog();
@@ -38,24 +37,22 @@ try {
     project = (await catalog.create(projectName)).id;
     catalog.db.close();
     playground.src = `/?project=${project}`;
-  } else {
-    playground.src = `/poc.html?example=wagtail&project=${project}`;
   }
   let app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
     return frame?.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'Wagtail frontend');
-  if (example === 'education') {
+  {
     project = new URL(playground.contentWindow.location.href).searchParams.get('project');
-    check(project && project !== projectName && playground.contentDocument.title.includes(projectName),
+    check(project === projectName && playground.contentDocument.title.includes(projectName),
       'Saved project uses a stable ID and names its browser tab');
   }
   const prefix = new URL(app.src).pathname.replace(/\/$/, '');
   const request = (...args) => playground.contentWindow.fetch(...args);
   const baselineTitle = app.contentDocument.title;
-  check(baselineTitle.includes('Home'), `${example === 'education' ? 'Default demoproject' : 'Existing demosite'} frontend and templates`);
+  check(baselineTitle.includes('Home'), 'Default Wagtail frontend and templates');
   const info = JSON.parse(playground.contentDocument.querySelector('#diagnostics').textContent);
-  check(info.storage.directory.includes(example === 'education' ? '/educational-demoproject-v1/' : '/educational-wagtail-v1/'), 'Saved project uses the correct baseline namespace');
+  check(info.storage.directory.includes('/educational-demoproject-v1/'), 'Saved project uses the correct baseline namespace');
   lines.push(playground.contentDocument.querySelector('#diagnostics').textContent);
 
   app.contentDocument.querySelector('a.option-three').click();
@@ -153,7 +150,7 @@ try {
   const savedMediaPath = new URL(thumbnailURL).pathname.slice(prefix.length);
   const savedDocumentPath = new URL(documentURL).pathname.slice(prefix.length);
   check(app.contentDocument.title.includes('Published from the browser'), 'Restart server preserves published pages');
-  if (example === 'education') {
+  {
     const admin = await request(`${resumedPrefix}/admin/pages/3/edit/`);
     check((await admin.text()).includes('id="page-edit-form"'), 'Restart server preserves the project login');
   }
@@ -168,26 +165,21 @@ try {
       && frame.contentDocument?.title.includes('Published from the browser') && frame;
   }, 'browser reload with saved project');
   check(app.contentDocument.title.includes('Published from the browser'), 'Browser reload preserves published pages');
-  if (example === 'education') {
+  {
     const reloadedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
     const admin = await request(`${reloadedPrefix}/admin/pages/3/edit/`);
     check((await admin.text()).includes('id="page-edit-form"'), 'Browser reload restores the project login at its new runtime path');
   }
-  const resumeURL = playground.contentWindow.location.href;
-  if (example === 'education') {
+  {
     playground.contentDocument.querySelector('#workspace > a').click();
     const saved = await waitFor(() => [...(playground.contentDocument?.querySelectorAll('#project-list a') || [])]
       .find((link) => new URL(link.href).searchParams.get('project') === project), 'saved project list');
-    check(saved.textContent === projectName, 'All projects lists the saved project by name');
+    check(saved.textContent === projectName, 'Project list displays the saved project name');
     playground.contentWindow.location.reload();
     const restored = await waitFor(() => [...(playground.contentDocument?.querySelectorAll('#project-list a') || [])]
       .find((link) => new URL(link.href).searchParams.get('project') === project), 'saved project list after reload');
     check(new URL(restored.href).pathname === '/vscode/', 'Saved project selection opens the VS Code route');
     playground.src = `/?project=${project}`;
-  } else {
-    playground.src = 'about:blank';
-    await waitFor(() => !playground.contentDocument?.querySelector('#application'), 'closing the saved project');
-    playground.src = resumeURL;
   }
   app = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
@@ -195,7 +187,7 @@ try {
   }, 'reopening saved project');
   check(app.contentDocument.title.includes('Published from the browser'), 'Closing and reopening the page preserves saved project data');
   const reopenedPrefix = new URL(app.src).pathname.replace(/\/$/, '');
-  if (example === 'education') {
+  {
     const admin = await request(`${reopenedPrefix}/admin/pages/3/edit/`);
     const html = await admin.text();
     check(html.includes('id="page-edit-form"'), 'Closing and reopening a project preserves its login');
@@ -216,7 +208,7 @@ try {
     const afterReload = await request(`${loggedOutPrefix}/admin/`);
     check((await afterReload.text()).includes('id_username'), 'Logout remains effective after a browser reload');
   }
-  if (example === 'education') {
+  {
     // This suite owns a disposable project; use the actual list-view deletion.
     playground.contentDocument.querySelector('#workspace > a').click();
     const link = await waitFor(() => [...(playground.contentDocument?.querySelectorAll('#project-list a') || [])]
@@ -233,9 +225,6 @@ try {
     project = (await catalog.create(projectName)).id;
     catalog.db.close();
     playground.src = `/?project=${project}`;
-  } else {
-    playground.contentWindow.confirm = () => true;
-    playground.contentDocument.querySelector('#reset').click();
   }
   let restarted = await waitFor(() => {
     const frame = playground.contentDocument?.querySelector('#application');
@@ -252,7 +241,7 @@ try {
       && frame.contentDocument?.body?.textContent.includes('Welcome to your new Wagtail site') && frame;
   }, 'persisted reset after browser reload');
   check(restarted.contentDocument.title === baselineTitle, 'The fresh baseline survives a browser reload');
-  if (example === 'education') {
+  {
     check(playground.contentDocument.title.includes(projectName),
       'The new project keeps its chosen display name');
   }

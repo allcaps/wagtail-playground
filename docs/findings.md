@@ -1,3 +1,5 @@
+> Historical findings include prototypes that have since been removed. See the README and the latest entries below for the current environment.
+
 # Playground findings
 
 The educational branch now saves Wagtail database/media per project in browser
@@ -644,3 +646,56 @@ bridge browser checks passed. The extended editor bridge management suite also
 passed: generation/application, source access after failure, recovery and reload
 persistence. The real VS Code command palette/output path was tested interactively;
 the separate official VS Code test runner remains unexecuted in this sandbox.
+
+### Single environment and named project generation
+
+Removed the checked-in demoproject/demosite trees, old Python/HTTP/WSGI/Django
+example applications, phase launchers, prototype-only checks and original POC
+plan. Shared WSGI, service-worker, cookie, persistence, editor and lifecycle tests
+remain. The current Wagtail integration checks now generate temporary projects
+instead of depending on repository starter source.
+
+The build is now `python3 scripts/package_runtime.py`. It bundles only the four
+browser integration modules into web/education/runtime.zip. The manifest is at
+web/education/manifest.json. No generated learner source or custom Wagtail
+template ships in this bundle. Wagtail's own CreateProject command handler
+(the handler for wagtail start PROJECTNAME) creates the chosen project inside
+Pyodide on first launch. Native and real-browser checks confirmed the wheel's
+default project template is available there.
+
+Django's startproject machinery configures an empty settings/app registry. The
+generation worker therefore saves the completed source and exits; a fresh worker
+loads the generated project settings and initializes the database. A temporary
+source directory is renamed into place only after generation succeeds. Existing
+saved source is never regenerated. Bootstrap and management commands dynamically
+load the selected Python package's settings and URLs. A native integration check
+also verifies that running creation again preserves learner edits.
+
+New project names are unique lowercase Python identifiers and also serve as the
+saved workspace IDs and Python package names. For example, creating
+screencast_demo opens /vscode/?project=screencast_demo and exposes the
+screencast_demo package in VS Code. Names use lowercase because VS Code normalizes
+URI authorities to lowercase. Keywords and reserved application/module names are
+rejected; Wagtail also reports import-name conflicts during generation. A single
+IndexedDB write transaction checks names and inserts the record, so concurrent
+creation cannot create duplicates. Unknown project URLs no longer create records
+implicitly. Deleted names can be reused without inheriting source, data or login.
+
+Previously saved catalog records remain usable under their existing IDs. Their
+source package defaults to the former demoproject name when no package name is
+recorded. The storage namespace stays unchanged to retain saved data and cookie
+records. No existing project is silently renamed or deleted. New projects use
+names, while temporary interpreter/preview routing still uses internal runtime IDs.
+
+Verified in real VS Code: creation through the chooser navigates to the named
+workspace, its generated settings package opens, and Wagtail: Check succeeds.
+Browser checks cover generation, publishing/uploads, cookie persistence/logout,
+source editing, migration generation/application, error recovery and deletion.
+The old routes are removed rather than redirected. Historical entries above
+refer to earlier implementations, not retained POC features.
+
+Final validation: 33 Node checks, 9 dependency-free Python checks, 4 native
+Wagtail checks and the native management integration check passed. Real-browser
+checks passed for 32 catalog/name cases, 32 Wagtail cases and 20 editor/management
+cases. Removed POC routes return 404. Actual VS Code creation, named package
+browsing and the Check command were also verified against screencast_demo.

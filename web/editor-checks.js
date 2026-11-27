@@ -1,8 +1,10 @@
+import { ProjectCatalog } from '/project-catalog.js';
+
 const frame = document.querySelector('#playground');
 const results = document.querySelector('#results');
-const channel = 'wagtail-editor-proof-v1';
+const channel = 'wagtail-editor-v1';
 const session = crypto.randomUUID();
-const project = `editor-check-${crypto.randomUUID()}`;
+const project = `editor_check_${crypto.randomUUID().replaceAll('-', '')}`;
 const pending = new Map();
 const lines = [];
 let failures = 0;
@@ -39,6 +41,10 @@ function request(operation, path, content) {
 }
 
 try {
+  const catalog = new ProjectCatalog();
+  await catalog.open();
+  await catalog.create(project);
+  catalog.db.close();
   const url = new URL('/', location.origin);
   url.searchParams.set('project', project);
   url.searchParams.set('editorOrigin', location.origin);

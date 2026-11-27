@@ -15,7 +15,11 @@ export class ProjectRuntime {
   request(type, payload = {}, timeout) {
     const result = this.queue.then(async () => {
       if (this.closed) throw new Error('Runtime stopped. Reload to restart.');
-      if (type === 'application-init') this.config = payload;
+      if (type === 'application-init') {
+        this.config = payload;
+        const application = await this.runtime.request(type, payload, timeout);
+        return application.projectCreated ? this.replaceWorker(payload) : application;
+      }
       if (type !== 'management-command') return this.runtime.request(type, payload, timeout);
       if (!['makemigrations', 'migrate', 'check'].includes(payload.command)) {
         throw new Error('Unsupported management command.');
@@ -25,10 +29,7 @@ export class ProjectRuntime {
       // Flush the old filesystem before a new worker restores it. Requests made
       // during replacement run afterwards against the new worker.
       await this.runtime.request('save-project', {}, 30000);
-      this.runtime.close();
-      this.runtime = this.createRuntime();
-      await this.runtime.request('init', {}, 90000);
-      await this.runtime.request('application-init', { ...this.config, management: true }, 300000);
+      await this.replaceWorker({ ...this.config, management: true });
       const command = await this.runtime.request('management-command', payload, 90000);
       const application = command.djangoReady === false
         ? { startupError: 'Django could not load the saved source. See the management command output.' }
@@ -43,5 +44,12 @@ export class ProjectRuntime {
   close() {
     this.disposed = true;
     this.runtime.close();
+  }
+
+  async replaceWorker(config) {
+    this.runtime.close();
+    this.runtime = this.createRuntime();
+    await this.runtime.request('init', {}, 90000);
+    return this.runtime.request('application-init', config, 300000);
   }
 }

@@ -6,23 +6,6 @@ export class ProjectFiles {
     this.save = save;
   }
 
-  async seed(baseline) {
-    if (this.FS.analyzePath(this.root).exists) return;
-    const copy = (from, to) => {
-      this.FS.mkdir(to);
-      for (const name of this.FS.readdir(from)) {
-        if (name === '.' || name === '..' || name === '__pycache__') continue;
-        const source = `${from}/${name}`;
-        const target = `${to}/${name}`;
-        const stat = this.FS.lstat(source);
-        if (this.FS.isDir(stat.mode)) copy(source, target);
-        else if (this.FS.isFile(stat.mode)) this.FS.writeFile(target, this.FS.readFile(source));
-      }
-    };
-    copy(baseline, this.root);
-    await this.save();
-  }
-
   resolve(path) {
     if (typeof path !== 'string' || !path.startsWith('/') || path.includes('\\') || path.includes('\0')) {
       throw new Error('NoPermissions: Invalid project path.');

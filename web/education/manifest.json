@@ -1,8 +1,7 @@
 {
   "entrypoint": "education_bootstrap",
-  "archive": "application.zip",
+  "archive": "runtime.zip",
   "storage": "educational-demoproject-v1",
-  "files": [],
   "pyodidePackages": [
     "sqlite3",
     "hashlib",

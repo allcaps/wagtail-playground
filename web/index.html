@@ -12,14 +12,16 @@
     <form id="create-project">
       <label for="project-name">Project name</label>
       <div class="project-controls">
-        <input id="project-name" name="name" type="text" required maxlength="80" placeholder="My first Wagtail project" autocomplete="off">
+        <input id="project-name" name="name" type="text" required maxlength="80" pattern="[a-z_][a-z0-9_]*" aria-describedby="project-name-help" autocomplete="off" autocapitalize="off" spellcheck="false">
         <button id="create" disabled>Create project</button>
       </div>
     </form>
+    <p id="project-name-help">Use a unique Python project name: lowercase letters, digits and underscores.</p>
     <h2>Projects</h2>
     <p id="no-projects">No projects yet. Create one to get started.</p>
     <ul id="project-list"></ul>
-    <p>Projects are saved in this browser. Use the same browser and address to return to them.</p>
+    <p>Wagtail Playground is a browser-based Wagtail development environment with VS Code, powered by Pyodide and service workers. Edit code, run migrations, and preview your site—all in your browser.</p>
+    <p>Your project files, database and uploads are stored locally in this browser on your machine. The playground does not upload them to a server. Use the same browser and address to return to your projects.</p>
   </section>
   <section id="workspace" aria-label="Wagtail preview" hidden>
     <a href="/">Projects</a>
@@ -34,7 +36,7 @@
       </div>
       <p id="address-error" role="alert"></p>
     </form>
-    <a id="open-editor" hidden>Open editor (prototype)</a>
+    <a id="open-editor" hidden>Open editor</a>
     <a id="direct" hidden>Open this application path in a new tab</a>
     <iframe id="application" title="Wagtail preview" hidden></iframe>
     <details><summary>Runtime details</summary><pre id="diagnostics">Waiting for Python.</pre></details>

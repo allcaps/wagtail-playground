@@ -5,7 +5,6 @@ Run with .venv/bin/python tests/management_command_checks.py.
 
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,9 +16,13 @@ SCRIPT = """
 import json, sys
 from pathlib import Path
 root, action, config = json.loads(sys.stdin.read())
-sys.path[:0] = [str(Path(root) / 'playground/education'), str(Path(root) / 'playground/wagtail')]
-if action == 'bootstrap':
-    from education_bootstrap import initialize
+sys.path.insert(0, str(Path(root) / 'playground/education'))
+if action == 'create':
+    from education_bootstrap import create_project
+    print(json.dumps({'created': create_project(config)}))
+elif action == 'bootstrap':
+    from education_bootstrap import create_project, initialize
+    create_project(config)
     initialize(config)
     from django.db import connection
     from wagtail.models import Page
@@ -41,12 +44,8 @@ class ManagementCommandChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory)
             source = data / "source"
-            shutil.copytree(ROOT / "demoproject", source, ignore=shutil.ignore_patterns(
-                "*.sqlite3*", "__pycache__", "*.pyc", "media", "static", ".venv", ".git",
-            ))
-            # Static directories are not needed for this native command test.
             config = {
-                "directory": str(ROOT / "playground/education"),
+                "directory": str(ROOT / "playground/education"), "projectName": "management_lesson",
                 "sourceDirectory": str(source), "dataDirectory": str(data),
                 "prefix": "/app/check", "origin": "http://playground.localhost:8000",
             }
@@ -58,11 +57,15 @@ class ManagementCommandChecks(unittest.TestCase):
                 )
                 return json.loads(process.stdout.splitlines()[-1])
 
+            self.assertTrue(run("create")["created"])
+            self.assertTrue((source / "management_lesson/settings/base.py").is_file())
             baseline = run("bootstrap")
             self.assertNotIn("body", baseline["columns"])
             model = source / "home/models.py"
             original = model.read_text()
             model.write_text(original.replace("    pass", "    body = models.TextField(blank=True)"))
+            self.assertFalse(run("create")["created"], "Opening saved source must not regenerate the starter")
+            self.assertIn("body =", model.read_text())
             generated = run("makemigrations")
             self.assertTrue(generated["success"], generated["output"])
             self.assertIn("Add field body", generated["output"])
